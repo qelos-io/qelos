@@ -2,6 +2,9 @@
 
 API gateway and tenant-aware reverse proxy for Qelos microservices.
 
+Built on [`@qelos/fastify-kit`](../../packages/fastify-kit/README.md): Fastify, `@fastify/reply-from` (streaming proxy over
+undici, with keep-alive connections to the services) and pino.
+
 ## Dependencies
 
 - Node.js
@@ -10,6 +13,9 @@ API gateway and tenant-aware reverse proxy for Qelos microservices.
 - Downstream Qelos services (auth, content, admin panel, etc.)
 
 ## Proxy routes
+
+A prefix matches whole path segments, regardless of case, and the most specific one wins: `/api/aix` belongs to
+`/api` and not to `/api/ai`. When two services list the same prefix, the first one registered keeps it.
 
 Service upstreams are configured in `server/services/proxy-middleware/config.ts`. Each service uses `{NAME}_SERVICE_URL`, `{NAME}_SERVICE_PORT`, and optional `{NAME}_SERVICE_PROXIES` env vars.
 
@@ -47,5 +53,8 @@ docker run -p 3000:3000 qelos/gateway
 
 ```sh
 pnpm install
+pnpm -F @qelos/fastify-kit build
 pnpm -F @qelos/gateway dev
 ```
+
+`pnpm -F @qelos/gateway test` runs the gateway against fake upstream services; it needs the kit built.

@@ -1,7 +1,7 @@
 import '../helpers/production-env';
 import { after, before, describe, test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getApp, registerToHook } from '../../src/app';
@@ -24,6 +24,8 @@ before(async () => {
   own = await fakeTenant();
   const staticRoot = mkdtempSync(join(tmpdir(), 'qelos-plugin-static-'));
   writeFileSync(join(staticRoot, 'index.html'), '<h1>plugin frontend</h1>');
+  mkdirSync(join(staticRoot, '.well-known'));
+  writeFileSync(join(staticRoot, '.well-known', 'security.txt'), 'contact');
   setConfig({ ...secrets, dev: false, qelosUrl: own.url, qelosUsername: 'plugin', qelosPassword: 'pw', staticFrontend: { root: staticRoot, prefix: '/' } });
 
   on(LifecycleEvent.beforeCreate, () => lifecycle.push('beforeCreate'));
@@ -132,5 +134,11 @@ describe('static frontend', () => {
     const res = await getApp().inject({ method: 'GET', url: '/index.html' });
     assert.equal(res.statusCode, 200);
     assert.match(res.body, /plugin frontend/);
+  });
+
+  test('serves dot folders such as .well-known', async () => {
+    const res = await getApp().inject({ method: 'GET', url: '/.well-known/security.txt' });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body, 'contact');
   });
 });

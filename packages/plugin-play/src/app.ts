@@ -161,7 +161,8 @@ function playHooks() {
 
 function playFrontend() {
   if (existsSync(config.staticFrontend.root)) {
-    getApp().register(require('@fastify/static'), config.staticFrontend);
+    // folders such as `.well-known` are served, which `@fastify/static` skips unless it is asked to
+    getApp().register(require('@fastify/static'), { dotfiles: 'allow', ...config.staticFrontend });
   }
 }
 

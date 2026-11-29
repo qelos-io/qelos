@@ -131,6 +131,15 @@ Plugin Play is built on Fastify, one of the fastest Node.js web frameworks:
 - Extensive plugin ecosystem
 - Full TypeScript support
 
+Plugin Play runs on **Fastify 5**. If your plugin was written for a release on Fastify 4:
+
+- Fastify plugins you register yourself must be versions that support Fastify 5.
+- Route schemas must be complete JSON Schema, for example `body: { type: 'object', properties: { name: { type: 'string' } } }`.
+- A logger instance set in the `beforeCreate` lifecycle event goes in `fastifyOptions.loggerInstance`, not `logger`.
+- A `setHeaders` function in `staticFrontend` receives the Fastify reply instead of the Node response.
+
+See the [Fastify 5 migration guide](https://fastify.dev/docs/latest/Guides/Migration-Guide-V5/) for the full list.
+
 ### Authentication
 
 Built-in JWT authentication with:
@@ -170,7 +179,7 @@ Built-in Redis caching with:
 
 ## Requirements
 
-- Node.js 18+ (for built-in fetch support)
+- Node.js 20+ (required by Fastify 5)
 - Redis (optional, for caching)
 - Qelos application credentials
 
