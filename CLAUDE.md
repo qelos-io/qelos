@@ -33,6 +33,7 @@ It is multi-tenant. External developers integrate via the SDK (`@qelos/sdk`) and
 | `/packages/python-sdk` | Python SDK |
 | `/packages/web-sdk` | Browser SDK & embeddable AI chat widget |
 | `/packages/api-kit` | Backend service utilities (Express, Axios, Morgan) |
+| `/packages/fastify-kit` | Faster successor of api-kit (Fastify, undici, pino) — used by the gateway |
 | `/packages/global-types` | Shared TypeScript types |
 | `/packages/cache-manager` | Cache management |
 | `/packages/plugin-netlify-api` | Netlify build plugin |
@@ -58,7 +59,7 @@ It is multi-tenant. External developers integrate via the SDK (`@qelos/sdk`) and
 - In Vue.js components: prefer Composition API; use `defineModel()` instead of `defineProps()` + `defineEmits()` for `update:modelValue`.
 - CSS/styles: always prefer inset positions (`inline`, `block`) instead of `top`, `left`, `bottom`, `right`.
 - LTR inputs (code lines, script lines, etc.): use `dir="ltr"` attribute.
-- `/packages/api-kit` is the shared API kit for all backend services (Express.js, Axios, Morgan for logs).
+- Backend services are moving from `/packages/api-kit` (Express.js, Axios, Morgan for logs) to `/packages/fastify-kit` (Fastify, undici, pino for logs), one service at a time. Converted: the gateway. A service on the kit depends on it alone: no direct dependency on `fastify`, `undici` or `pino`; whatever it needs from them is exported by the kit.
 
 ## SDK API Surface (target)
 
