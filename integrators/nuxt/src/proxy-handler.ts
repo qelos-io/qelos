@@ -47,13 +47,14 @@ const OAUTH_CALLBACK_RE = /\/api\/auth\/[^/]+\/callback\b/;
 export async function proxyToQelos(event: H3Event, target: string) {
   const originalHost = getRequestHeader(event, 'host');
 
-  // Build the extra fetch options needed when the proxy target is a raw IP:
-  // the gateway cannot resolve the tenant from the connection hostname, so we
-  // must forward the original public host explicitly.
-  const rawIpOverrides =
-    originalHost && isRawIpTarget(target)
-      ? { host: originalHost, 'x-forwarded-host': originalHost }
-      : {};
+  // Always forward the original client host so the gateway resolves the right
+  // tenant. Without this, CDN-added x-forwarded-host (app domain) conflicts with
+  // the proxy target host (admin domain), causing the gateway's dual-host tenant
+  // validation to return 400. For raw-IP targets the host header is also required
+  // because an IP cannot be resolved to a tenant on its own.
+  const rawIpOverrides = originalHost
+    ? { host: originalHost, 'x-forwarded-host': originalHost }
+    : {};
 
   // For social-login callback paths: peek at the upstream response so we can
   // intercept OAuth redirects and wrap them as HTML pages.
