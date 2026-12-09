@@ -51,7 +51,7 @@ function encodeIfNeeded(value?: string) {
 }
 
 function getCookieParameters(cookieId: string, maxAge: string, domain?: string) {
-  let cookieParams: any = { maxAge, httpOnly: true, path: '/api' }
+  let cookieParams: any = { maxAge, httpOnly: true, path: '/' }
   if (domain || cookieBaseDomain) {
     cookieParams.domain = domain || cookieBaseDomain
     cookieParams.sameSite = 'None'
