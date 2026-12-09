@@ -97,10 +97,16 @@ export async function proxyToQelos(event: H3Event, target: string) {
 
   // All other routes: use proxyRequest directly — no body-stream buffering,
   // no double fetch.
+  // H3 strips the `Accept` header (it is in its ignoredHeaders list), but the
+  // AI service uses it to detect SSE mode. Re-add it from the original request.
+  const acceptHeader = getRequestHeader(event, 'accept');
+  const extraHeaders: Record<string, string> = { ...rawIpOverrides };
+  if (acceptHeader) extraHeaders.accept = acceptHeader;
+
   return proxyRequest(event, target, {
     fetchOptions: {
       redirect: 'manual',
-      headers: rawIpOverrides,
+      headers: extraHeaders,
     },
     cookieDomainRewrite: { '*': originalHost ?? '' },
   });
