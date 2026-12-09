@@ -57,17 +57,17 @@ const qelosNuxtModule: any = defineNuxtModule<QelosNuxtModuleOptions>({
     const { disableMiddleware, disableProxy, ...runtimeConfig } = options;
 
     if (!disableProxy) {
-      // When the catch-all `/api/**` proxy is enabled, the user-resolution
-      // middleware MUST skip `/api/` requests. The middleware itself calls
-      // `${appUrl}/api/me` to identify the user, so without this skip
-      // every inbound `/api/me` would be both proxied AND used as the
-      // identification probe — a duplicate upstream hit and a potential
-      // cookie-rewrite loop. Users can extend `skipPaths` further but
-      // `/api/` must remain covered whenever `disableProxy` is false.
+      // The middleware calls `${appUrl}/api/me` to identify the user. Without
+      // skipping that path, an inbound `/api/me` request would trigger an extra
+      // upstream hit AND forward a duplicate Set-Cookie to the browser (the
+      // middleware's internal call + the catch-all proxy both touch the same
+      // endpoint). Only `/api/me` needs to be skipped — other routes under
+      // `/api/` are fine: developers can define server routes there and the
+      // middleware will populate event.context.qelos for them normally.
       const existingSkipPaths = runtimeConfig.skipPaths ?? [];
-      const alreadyCovered = existingSkipPaths.some((prefix) => '/api/'.startsWith(prefix));
+      const alreadyCovered = existingSkipPaths.some((p) => '/api/me'.startsWith(p) && p !== '/');
       if (!alreadyCovered) {
-        runtimeConfig.skipPaths = ['/api/', ...existingSkipPaths];
+        runtimeConfig.skipPaths = ['/api/me', ...existingSkipPaths];
       }
     }
 

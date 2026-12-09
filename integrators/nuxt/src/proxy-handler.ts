@@ -7,6 +7,7 @@ import {
   setResponseStatus,
   type H3Event,
 } from 'h3';
+import { isRawIpTarget } from './middleware.js';
 
 const OAUTH_HOSTS = new Set([
   'linkedin.com',
@@ -41,16 +42,26 @@ function escapeHtmlAttr(s: string) {
 export async function proxyToQelos(event: H3Event, target: string) {
   const originalHost = getRequestHeader(event, 'host');
 
+  // Build request headers from the inbound event. When the proxy target is a
+  // raw IP the gateway cannot resolve the tenant from the connection hostname,
+  // so we forward the original public host in both Host and X-Forwarded-Host
+  // (same as the user-resolution middleware does for /api/me calls).
+  const reqHeaders: Record<string, string> = {};
+  for (const [k, v] of Object.entries(event.node.req.headers)) {
+    if (v == null) continue;
+    reqHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+  }
+  if (originalHost && isRawIpTarget(target)) {
+    reqHeaders['host'] = originalHost;
+    reqHeaders['x-forwarded-host'] = originalHost;
+  }
+
   // Peek at the upstream response before forwarding so we can intercept
   // OAuth redirects that must be delivered as HTML (not raw 302) from a
   // serverless function to avoid CDN/CORS edge-cases.
   const upstream = await (globalThis.fetch as typeof fetch)(target, {
     method: event.node.req.method ?? 'GET',
-    headers: Object.fromEntries(
-      Object.entries(event.node.req.headers).flatMap(([k, v]) =>
-        v == null ? [] : [[k, Array.isArray(v) ? v.join(', ') : v]],
-      ),
-    ),
+    headers: reqHeaders,
     body: ['GET', 'HEAD'].includes((event.node.req.method ?? 'GET').toUpperCase())
       ? undefined
       : (event.node.req as unknown as ReadableStream),
