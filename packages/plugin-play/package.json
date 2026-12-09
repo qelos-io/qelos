@@ -1,6 +1,6 @@
 {
   "name": "@qelos/plugin-play",
-  "version": "4.5.4",
+  "version": "4.5.5",
   "description": "Play a plugin for Qelos!",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

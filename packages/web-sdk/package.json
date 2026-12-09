@@ -1,6 +1,6 @@
 {
   "name": "@qelos/web-sdk",
-  "version": "4.5.4",
+  "version": "4.5.5",
   "description": "Frontend Web SDK for Qelos API",
   "main": "./dist/cjs/index.js",
   "module": "./dist/index.js",
