@@ -1,6 +1,6 @@
 {
   "name": "@qelos/global-types",
-  "version": "4.5.3",
+  "version": "4.5.4",
   "description": "",
   "main": "dist/index.js",
   "module": "index.ts",
