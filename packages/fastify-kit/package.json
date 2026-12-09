@@ -1,6 +1,6 @@
 {
   "name": "@qelos/fastify-kit",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Internal kit for Qelos services: Fastify HTTP servers, undici service-to-service calls and process lifecycle",
   "type": "module",
   "main": "dist/index.js",
