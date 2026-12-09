@@ -77,7 +77,10 @@ export function createQelosMiddleware(options: CreateMiddlewareOptions) {
       const originalHost = getRequestHeader(event, 'host');
       // Forward the original Host so the backend can identify the tenant when
       // the proxy target is a raw IP (e.g. QELOS_API_IP=159.203.152.168).
-      if (originalHost) {
+      // When the target is a named domain the DNS/SNI already identifies the
+      // tenant — sending the app's public host as x-forwarded-host would cause
+      // the gateway to validate it as a Qelos-managed domain and reject it.
+      if (originalHost && isRawIpTarget(base)) {
         headers['x-forwarded-host'] = originalHost;
         // Node.js fetch (undici) allows overriding Host server-side; needed
         // for direct-IP calls where the backend derives the tenant from Host.
@@ -142,3 +145,14 @@ export function createQelosMiddleware(options: CreateMiddlewareOptions) {
 }
 
 export type QelosMiddleware = ReturnType<typeof createQelosMiddleware>;
+
+/** True when the proxy target is a bare IP address (no hostname). Exported for testing. */
+export function isRawIpTarget(target: string): boolean {
+  try {
+    const hostname = new URL(target).hostname;
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname === 'localhost';
+  } catch {
+    // not a URL — treat as raw host/IP
+    return /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(target.trim());
+  }
+}
