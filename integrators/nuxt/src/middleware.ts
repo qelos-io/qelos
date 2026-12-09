@@ -75,6 +75,14 @@ export function createQelosMiddleware(options: CreateMiddlewareOptions) {
       if (authHeader) headers.authorization = authHeader;
 
       const originalHost = getRequestHeader(event, 'host');
+      // Forward the original Host so the backend can identify the tenant when
+      // the proxy target is a raw IP (e.g. QELOS_API_IP=159.203.152.168).
+      if (originalHost) {
+        headers['x-forwarded-host'] = originalHost;
+        // Node.js fetch (undici) allows overriding Host server-side; needed
+        // for direct-IP calls where the backend derives the tenant from Host.
+        headers.host = originalHost;
+      }
 
       let response: Response | undefined;
       try {

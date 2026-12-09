@@ -35,7 +35,8 @@ export type QelosEventHandler<
  *
  * ```ts
  * // server/api/products.ts
- * import { defineQelosEventHandler } from '@qelos/integrator-nuxt';
+ * // Use the sub-path so Nitro doesn't pull in @nuxt/kit at runtime.
+ * import { defineQelosEventHandler } from '@qelos/integrator-nuxt/event-handler';
  *
  * export default defineQelosEventHandler(async ({ qelos }) => {
  *   return qelos.sdk.entities('products').getList();
