@@ -28,3 +28,13 @@ export function resolveQelosProxyTarget(
   const fromAppUrl = config.appUrl?.trim();
   return fromAppUrl || undefined;
 }
+
+/** True when the proxy target is a bare IPv4 address or localhost (no hostname). */
+export function isRawIpTarget(target: string): boolean {
+  try {
+    const hostname = new URL(target).hostname;
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname === 'localhost';
+  } catch {
+    return /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(target.trim());
+  }
+}

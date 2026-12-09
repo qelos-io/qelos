@@ -385,7 +385,7 @@ test('requireUser responds 401 when mounted without user', async () => {
   }
 });
 
-test('proxy enabled auto-skips /api/ from user resolution', async () => {
+test('proxy enabled: custom /api/* routes get qelos context, only /api/me and /api/auth/ are skipped', async () => {
   let meCalls = 0;
   const mockFetch = async (input: RequestInfo) => {
     const url = String(input);
@@ -406,7 +406,7 @@ test('proxy enabled auto-skips /api/ from user resolution', async () => {
       sdkOptions: { fetch: mockFetch },
     },
   });
-  // User-defined /api/* route — registered before the wildcard, so it wins.
+  // User-defined /api/* route — the middleware now runs for it and resolves qelos context.
   app.get('/api/local-handled', async (request) => ({
     handled: 'local',
     hasUser: Boolean(request.qelos?.user),
@@ -421,10 +421,9 @@ test('proxy enabled auto-skips /api/ from user resolution', async () => {
     assert.equal(res.statusCode, 200);
     const body = res.json() as { handled: string; hasUser: boolean };
     assert.equal(body.handled, 'local');
-    // The preHandler is skipped on /api/* paths, so the user is not resolved
-    // — and the upstream /api/me was never hit by the preHandler.
-    assert.equal(body.hasUser, false);
-    assert.equal(meCalls, 0);
+    // The preHandler now runs for custom /api/* routes — user IS resolved.
+    assert.equal(body.hasUser, true);
+    assert.equal(meCalls, 1);
   } finally {
     await app.close();
   }

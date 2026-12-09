@@ -29,11 +29,11 @@ export type QelosMiddleware = (req: NextRequest) => Promise<NextResponse>;
 function mergeProxySkipPaths(config: QelosNextConfig): string[] | undefined {
   const merged = [...(config.skipPaths ?? [])];
   if (config.disableProxy !== true) {
-    const hasApiPrefix = merged.some(
-      (p) => p === '/api' || p === '/api/' || p.startsWith('/api/'),
-    );
-    if (!hasApiPrefix) {
-      merged.unshift('/api/');
+    const autoSkip = ['/api/me', '/api/auth/'];
+    for (const s of autoSkip) {
+      if (!merged.some((p) => s.startsWith(p) && p !== '/')) {
+        merged.unshift(s);
+      }
     }
   }
   return merged.length ? merged : undefined;
@@ -100,6 +100,7 @@ export function createQelosMiddleware(
         base,
         cookie: h.cookie,
         authorization: h.authorization,
+        originalHost: originalHost ?? undefined,
         fetch: mock.active ? mock.fetch : undefined,
       });
       user = meUser;

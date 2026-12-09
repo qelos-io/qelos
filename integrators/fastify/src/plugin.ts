@@ -13,7 +13,7 @@ import type { IUser } from '@qelos/sdk/dist/authentication';
 import type { IWorkspace } from '@qelos/sdk/workspaces';
 import { rewriteSetCookieDomain } from './cookies';
 import { getQelosMock, MOCK_APP_URL, type QelosMockController } from './mock';
-import { resolveQelosProxyTarget } from './proxy-target';
+import { isRawIpTarget, resolveQelosProxyTarget } from './proxy-target';
 import { createRequestSdk } from './sdk-factory';
 import type { QelosFastifyConfig, QelosRequestContext } from './types';
 
@@ -101,11 +101,12 @@ const qelosFastifyPlugin: FastifyPluginAsync<QelosFastifyRegisterOptions> = asyn
   let config = rawConfig;
   if (proxyEnabled) {
     const existingSkipPaths = rawConfig.skipPaths ?? [];
-    const alreadyCovered = existingSkipPaths.some((prefix) =>
-      '/api/'.startsWith(prefix),
+    const autoSkip = ['/api/me', '/api/auth/'];
+    const toAdd = autoSkip.filter(
+      (s) => !existingSkipPaths.some((p) => s.startsWith(p) && p !== '/'),
     );
-    if (!alreadyCovered) {
-      config = { ...rawConfig, skipPaths: ['/api/', ...existingSkipPaths] };
+    if (toAdd.length) {
+      config = { ...rawConfig, skipPaths: [...toAdd, ...existingSkipPaths] };
     }
   }
 
@@ -146,6 +147,10 @@ const qelosFastifyPlugin: FastifyPluginAsync<QelosFastifyRegisterOptions> = asyn
       }
 
       const originalHost = request.headers.host;
+      if (originalHost && isRawIpTarget(base)) {
+        headers['x-forwarded-host'] = originalHost;
+        headers.host = originalHost;
+      }
 
       let upstream: globalThis.Response | undefined;
       try {
@@ -298,7 +303,10 @@ function proxyApiRequest(
     if (HOP_BY_HOP.has(name.toLowerCase())) continue;
     forwardedHeaders[name] = value as string | string[];
   }
-  forwardedHeaders.host = target.host;
+  // For raw IP targets the backend identifies the tenant from the Host header,
+  // so forward the original public host. For domain targets, use the target
+  // host so the upstream SNI/vhost matches correctly.
+  forwardedHeaders.host = isRawIpTarget(base) ? (originalHost ?? target.host) : target.host;
 
   const upstreamReq = client.request(
     {
