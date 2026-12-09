@@ -46,6 +46,7 @@ const PACKAGES = [
   { key: 'sdk',                   dir: 'packages/sdk',                  kind: 'npm',    workspace: true  },
   { key: 'testing',               dir: 'packages/testing',              kind: 'npm',    workspace: true  },
   { key: 'api-kit',               dir: 'packages/api-kit',              kind: 'npm',    workspace: true  },
+  { key: 'fastify-kit',           dir: 'packages/fastify-kit',          kind: 'npm',    workspace: true  },
   { key: 'plugin-netlify-api',    dir: 'packages/plugin-netlify-api',   kind: 'npm',    workspace: true  },
   { key: 'plugin-play',           dir: 'packages/plugin-play',          kind: 'npm',    workspace: true  },
   { key: 'integrator-express',    dir: 'integrators/express',           kind: 'npm',    workspace: true  },

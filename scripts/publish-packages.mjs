@@ -33,6 +33,7 @@ const PACKAGES = [
   { key: 'sdk',                dir: 'packages/sdk' },
   { key: 'testing',            dir: 'packages/testing' },
   { key: 'api-kit',            dir: 'packages/api-kit' },
+  { key: 'fastify-kit',       dir: 'packages/fastify-kit' },
   { key: 'plugin-netlify-api', dir: 'packages/plugin-netlify-api' },
   { key: 'plugin-play',        dir: 'packages/plugin-play' },
   { key: 'integrator-express', dir: 'integrators/express' },
