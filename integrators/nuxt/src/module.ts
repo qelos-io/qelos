@@ -59,15 +59,20 @@ const qelosNuxtModule: any = defineNuxtModule<QelosNuxtModuleOptions>({
     if (!disableProxy) {
       // The middleware calls `${appUrl}/api/me` to identify the user. Without
       // skipping that path, an inbound `/api/me` request would trigger an extra
-      // upstream hit AND forward a duplicate Set-Cookie to the browser (the
-      // middleware's internal call + the catch-all proxy both touch the same
-      // endpoint). Only `/api/me` needs to be skipped — other routes under
-      // `/api/` are fine: developers can define server routes there and the
-      // middleware will populate event.context.qelos for them normally.
+      // upstream hit AND forward a duplicate Set-Cookie to the browser.
+      // `/api/auth/` is also skipped because auth endpoints manage their own
+      // cookies — running the middleware there would refresh the token cookie
+      // while the logout endpoint is trying to clear it, leaving the user
+      // effectively still logged in.
+      // Other routes under `/api/` are fine: developers can define server
+      // routes there and the middleware will populate event.context.qelos.
       const existingSkipPaths = runtimeConfig.skipPaths ?? [];
-      const alreadyCovered = existingSkipPaths.some((p) => '/api/me'.startsWith(p) && p !== '/');
-      if (!alreadyCovered) {
-        runtimeConfig.skipPaths = ['/api/me', ...existingSkipPaths];
+      const autoSkip = ['/api/me', '/api/auth/'];
+      const toAdd = autoSkip.filter(
+        (s) => !existingSkipPaths.some((p) => s.startsWith(p) && p !== '/'),
+      );
+      if (toAdd.length) {
+        runtimeConfig.skipPaths = [...toAdd, ...existingSkipPaths];
       }
     }
 
