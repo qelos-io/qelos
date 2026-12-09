@@ -120,7 +120,7 @@ Priority targets (exist under `integrators/`):
 | `@qelos/integrator-fastify` | Fastify | Scaffolded |
 | `@qelos/integrator-nest` | NestJS | Scaffolded |
 | `@qelos/integrator-fastapi` | FastAPI (Python) | Scaffolded |
-| `@qelos/plugin-netlify-api` | Netlify | Shipping (aligning to shared contract) |
+
 
 #### Where these libraries live
 
@@ -176,4 +176,4 @@ alongside existing packages.
 - This document will be updated as workstreams complete or change. Treat the
   git history of this file as the canonical timeline of direction changes.
 
-[netlify-readme]: ./packages/plugin-netlify-api/README.md
+

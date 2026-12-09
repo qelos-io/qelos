@@ -10,7 +10,7 @@ import { URL } from 'node:url';
 import { QELOS_MODULE_OPTIONS } from './constants';
 import { rewriteSetCookieDomain } from './cookies';
 import { getQelosMock, type QelosMockController } from './mock';
-import { isRawIpTarget, resolveQelosProxyTarget } from './proxy-target';
+import { resolveQelosProxyTarget } from './proxy-target';
 import type { AnyRequest, AnyResponse, QelosModuleOptions } from './types';
 
 const HOP_BY_HOP = new Set([
@@ -62,8 +62,9 @@ function getRequestUrl(req: unknown): string {
 function buildForwardedHeaders(
   source: IncomingHttpHeaders,
   targetHost: string,
-  /** Pass the original public host when the proxy target is a raw IP. */
-  rawIpOriginalHost?: string,
+  /** Original public host forwarded as Host and x-forwarded-host so the
+   * gateway resolves the right tenant regardless of the proxy target type. */
+  originalHost?: string,
 ): http.OutgoingHttpHeaders {
   const out: http.OutgoingHttpHeaders = {};
   for (const [name, value] of Object.entries(source)) {
@@ -71,9 +72,8 @@ function buildForwardedHeaders(
     if (HOP_BY_HOP.has(name.toLowerCase())) continue;
     out[name] = value;
   }
-  // For raw IP targets the backend identifies the tenant from the Host header,
-  // so forward the original public host. For domain targets use the target host.
-  out.host = rawIpOriginalHost ?? targetHost;
+  out.host = originalHost ?? targetHost;
+  if (originalHost) out['x-forwarded-host'] = originalHost;
   return out;
 }
 
@@ -213,7 +213,7 @@ export class QelosProxyMiddleware implements NestMiddleware {
     const forwardedHeaders = buildForwardedHeaders(
       nodeReq.headers,
       target.host,
-      isRawIpTarget(base) ? originalHost : undefined,
+      originalHost,
     );
 
     const upstreamReq = client.request(

@@ -109,14 +109,14 @@ async function buildContext(
   }
 
   const h = getHeaders();
+  const host = requestHost(req);
   const { response, user } = await fetchMeIdentity({
     base,
     cookie: h.cookie,
     authorization: h.authorization,
+    originalHost: host ?? undefined,
     fetch: mock.active ? mock.fetch : undefined,
   });
-
-  const host = requestHost(req);
   const setCookieValues = response.headers.getSetCookie?.() ?? [];
   for (const value of setCookieValues) {
     appendSetCookie(res, rewriteSetCookieDomain(value, host ?? undefined));

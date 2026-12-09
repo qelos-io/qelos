@@ -1,5 +1,4 @@
 import type { IUser } from '@qelos/sdk/dist/authentication';
-import { isRawIpTarget } from './proxy-target.js';
 
 export function buildMeUrl(base: string): string {
   return `${base.replace(/\/+$/, '')}/api/me`;
@@ -9,8 +8,9 @@ export interface FetchMeIdentityParams {
   base: string;
   cookie?: string;
   authorization?: string;
-  /** Original public host (e.g. `app.example.com`). Required when `base` is a
-   * raw IP so the backend can resolve the tenant from the Host header. */
+  /** Original public host (e.g. `app.example.com`). Forwarded as both `Host`
+   * and `x-forwarded-host` so the gateway resolves the correct tenant
+   * regardless of whether the proxy target is a raw IP or a named domain. */
   originalHost?: string;
   /** Custom fetch (e.g. the Qelos mock's). Defaults to `globalThis.fetch`. */
   fetch?: typeof globalThis.fetch;
@@ -26,7 +26,7 @@ export async function fetchMeIdentity(
   const headers: Record<string, string> = {};
   if (params.cookie) headers.cookie = params.cookie;
   if (params.authorization) headers.authorization = params.authorization;
-  if (params.originalHost && isRawIpTarget(params.base)) {
+  if (params.originalHost) {
     headers['x-forwarded-host'] = params.originalHost;
     headers.host = params.originalHost;
   }

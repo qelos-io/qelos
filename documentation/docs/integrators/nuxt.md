@@ -197,8 +197,8 @@ config, Netlify plugin, composable, and troubleshooting — is in
 
 Summary:
 
-1. Proxy `/api/*` to Qelos with `@qelos/plugin-netlify-api` and
-   `postbuild: qelos-netlify-patch-redirects`.
+1. Install `@qelos/integrator-nuxt` and set `appUrl` — the module proxies
+   `/api/*` to Qelos and forwards the original browser host automatically.
 2. Point the browser SDK at `location.origin`, not the Qelos tenant URL.
 3. Start login with `returnUrl: '/auth/callback'` and
    `redirectUrl: '<origin>/api/auth/<provider>/callback'`.
@@ -305,21 +305,19 @@ onMounted(async () => {
 </script>
 ```
 
-**`netlify.toml` + `package.json`:**
+**`nuxt.config.ts`:**
 
-```toml
-[[plugins]]
-  package = "@qelos/plugin-netlify-api"
+```ts
+export default defineNuxtConfig({
+  modules: ['@qelos/integrator-nuxt'],
+  qelos: {
+    appUrl: process.env.NUXT_QELOS_URL || 'https://your-qelos-instance.com',
+  },
+});
 ```
 
-```json
-{
-  "scripts": {
-    "build": "nuxt build",
-    "postbuild": "qelos-netlify-patch-redirects"
-  }
-}
-```
+No extra Netlify plugin or `postbuild` script is required. The integrator
+forwards the original browser host to the Qelos gateway automatically.
 
 ::: warning `returnUrl` is not your dashboard URL
 `returnUrl` is where Qelos delivers `?rt=<refreshToken>`. It must be the

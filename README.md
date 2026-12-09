@@ -104,7 +104,7 @@ packages/                Shared libraries (consumed internally + published)
   cache-manager/         Cache management
   web-sdk/               Browser SDK & embeddable widgets
   plugin-play/           Plugin runtime
-  plugin-netlify-api/    Netlify build plugin
+
 
 integrators/             Framework middleware (published for external apps ONLY)
   express/               @qelos/integrator-express

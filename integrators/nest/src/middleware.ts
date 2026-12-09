@@ -9,7 +9,7 @@ import type { IWorkspace } from '@qelos/sdk/workspaces';
 import { QELOS_MODULE_OPTIONS } from './constants';
 import { rewriteSetCookieDomain } from './cookies';
 import { getQelosMock, MOCK_APP_URL } from './mock';
-import { isRawIpTarget, resolveQelosProxyTarget } from './proxy-target';
+import { resolveQelosProxyTarget } from './proxy-target';
 import { appendSetCookie, shouldSkip } from './request-utils';
 import { createRequestSdk } from './sdk-factory';
 import type {
@@ -85,7 +85,7 @@ export class QelosMiddleware implements NestMiddleware {
           : Array.isArray(hostHeader)
             ? hostHeader[0]
             : undefined;
-      if (originalHost && isRawIpTarget(base)) {
+      if (originalHost) {
         headers['x-forwarded-host'] = originalHost;
         headers.host = originalHost;
       }

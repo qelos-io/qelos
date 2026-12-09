@@ -36,7 +36,7 @@ It is multi-tenant. External developers integrate via the SDK (`@qelos/sdk`) and
 | `/packages/fastify-kit` | Faster successor of api-kit (Fastify, undici, pino) — used by the gateway |
 | `/packages/global-types` | Shared TypeScript types |
 | `/packages/cache-manager` | Cache management |
-| `/packages/plugin-netlify-api` | Netlify build plugin |
+
 | `/integrators/express` | `@qelos/integrator-express` — Express middleware |
 | `/integrators/next` | `@qelos/integrator-next` — Next.js middleware |
 | `/integrators/nuxt` | `@qelos/integrator-nuxt` — Nuxt middleware |

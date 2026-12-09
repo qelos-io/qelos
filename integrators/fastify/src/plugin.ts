@@ -13,7 +13,7 @@ import type { IUser } from '@qelos/sdk/dist/authentication';
 import type { IWorkspace } from '@qelos/sdk/workspaces';
 import { rewriteSetCookieDomain } from './cookies';
 import { getQelosMock, MOCK_APP_URL, type QelosMockController } from './mock';
-import { isRawIpTarget, resolveQelosProxyTarget } from './proxy-target';
+import { resolveQelosProxyTarget } from './proxy-target';
 import { createRequestSdk } from './sdk-factory';
 import type { QelosFastifyConfig, QelosRequestContext } from './types';
 
@@ -147,7 +147,7 @@ const qelosFastifyPlugin: FastifyPluginAsync<QelosFastifyRegisterOptions> = asyn
       }
 
       const originalHost = request.headers.host;
-      if (originalHost && isRawIpTarget(base)) {
+      if (originalHost) {
         headers['x-forwarded-host'] = originalHost;
         headers.host = originalHost;
       }
@@ -303,10 +303,8 @@ function proxyApiRequest(
     if (HOP_BY_HOP.has(name.toLowerCase())) continue;
     forwardedHeaders[name] = value as string | string[];
   }
-  // For raw IP targets the backend identifies the tenant from the Host header,
-  // so forward the original public host. For domain targets, use the target
-  // host so the upstream SNI/vhost matches correctly.
-  forwardedHeaders.host = isRawIpTarget(base) ? (originalHost ?? target.host) : target.host;
+  forwardedHeaders.host = originalHost ?? target.host;
+  if (originalHost) forwardedHeaders['x-forwarded-host'] = originalHost;
 
   const upstreamReq = client.request(
     {

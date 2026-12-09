@@ -3,7 +3,7 @@ import type { IUser } from '@qelos/sdk/dist/authentication';
 import type { IWorkspace } from '@qelos/sdk/workspaces';
 import { rewriteSetCookieDomain } from './cookies';
 import { getQelosMock, MOCK_APP_URL } from './mock';
-import { isRawIpTarget, resolveQelosProxyTarget } from './proxy-target';
+import { resolveQelosProxyTarget } from './proxy-target';
 import { createRequestSdk } from './sdk-factory';
 import type { QelosExpressConfig, QelosRequestContext } from './types';
 
@@ -91,7 +91,7 @@ export function createQelosMiddleware(
       }
 
       const originalHost = req.headers.host;
-      if (originalHost && isRawIpTarget(base)) {
+      if (originalHost) {
         headers['x-forwarded-host'] = originalHost;
         headers.host = originalHost;
       }
