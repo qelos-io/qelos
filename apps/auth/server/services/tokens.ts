@@ -64,6 +64,13 @@ function getCookieParameters(cookieId: string, maxAge: string, domain?: string) 
 export function setCookie(res: Response, cookieName: string, cookieId: string, maxAge?: number | string, domain?: string) {
   const [id, parameters] = getCookieParameters(cookieId, (maxAge || cookieTokenExpiration).toString(), domain)
   res.cookie(cookieName, id, parameters)
+  // Clear the legacy Path=/api cookie so browsers that have it don't send it
+  // in preference to the new Path=/ cookie on /api/** requests.
+  if (domain || cookieBaseDomain) {
+    res.clearCookie(cookieName, { path: '/api', domain: domain || cookieBaseDomain, httpOnly: true, sameSite: 'none', secure: true });
+  } else {
+    res.clearCookie(cookieName, { path: '/api', httpOnly: true });
+  }
   return res
 }
 

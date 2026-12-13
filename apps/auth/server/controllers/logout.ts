@@ -27,10 +27,6 @@ export async function logout(req: AuthRequest, res: Response) {
     const cookieName = getCookieTokenName(tenant);
     const host = getRequestHost(req);
     setCookie(res, cookieName, "", -1, host);
-    // Also clear the legacy Path=/api cookie for users who logged in before the
-    // path was changed from /api to / — without this the browser keeps the old
-    // cookie and the user appears still logged in after logout.
-    res.clearCookie(cookieName, { path: '/api', domain: host, httpOnly: true, sameSite: 'none', secure: true });
   } else {
     token = req.headers.authorization?.split(" ")[1] ?? "";
     authType = "oauth";
