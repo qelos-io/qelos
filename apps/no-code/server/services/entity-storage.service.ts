@@ -40,6 +40,8 @@ const ENTITY_MODELS = new Map<string, Model<IBlueprintEntity>>([
     const name = getLogCollectionName(index);
     const schema = BlueprintEntitySchema.clone();
     schema.set('collectionOptions', LOG_COLLECTION_OPTIONS);
+    // Acknowledge once in memory, skip journal fsync — fast writes, bounded loss window on crash
+    schema.set('writeConcern', { w: 1, j: false });
     return [name, mongoose.model<IBlueprintEntity>(name, schema, name)];
   }),
 ]);
