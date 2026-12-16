@@ -48,7 +48,7 @@ function callNoCodeService(url: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE
     });
 }
 
-export function callPublicNoCodeService(url: string, {tenant, user, bypassAdmin}: {tenant: string, user: string, bypassAdmin?: boolean}, {data, method = 'GET'}: {data?: any, method: string}) {
+export function callPublicNoCodeService(url: string, {tenant, user, scopeToCurrentUser}: {tenant: string, user: string, scopeToCurrentUser?: boolean}, {data, method = 'GET'}: {data?: any, method: string}) {
   return noCodeService({
     headers: { internal_secret: internalServicesSecret, tenant, user },
     method,
@@ -56,7 +56,7 @@ export function callPublicNoCodeService(url: string, {tenant, user, bypassAdmin}
     url,
     timeout: 30000, // 30 second timeout for no-code service calls
     params: {
-      ...bypassAdmin ? { bypassAdmin: 'true' } : {},
+      ...scopeToCurrentUser ? { scopeToCurrentUser: 'true' } : {},
     }
   })
     .then((axiosRes: any) => axiosRes.data)

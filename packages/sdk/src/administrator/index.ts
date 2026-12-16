@@ -52,7 +52,7 @@ export default class QelosAdministratorSDK<T = any> extends QelosSDK {
 
     if (!options.extraQueryParams) {
       options.extraQueryParams = () => ({
-        bypassAdmin: 'true'
+        scopeToCurrentUser: 'true'
       })
     }
   }

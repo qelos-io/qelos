@@ -6,7 +6,7 @@ import { getIntegration, getSourceAuthentication } from '../services/plugins-ser
 import { verifyUserPermissions } from '../services/source-service';
 import { QelosTriggerOperation } from '@qelos/global-types';
 import logger from '../services/logger';
-import { emitPlatformEvent, getBypassAdmin } from '@qelos/api-kit';
+import { emitPlatformEvent, getScopeToCurrentUser } from '@qelos/api-kit';
 import { OpenAI } from 'openai';
 import { IntegrationSourceKind } from '@qelos/global-types';
 import { VectorStoreService } from '../services/vector-store-service';
@@ -163,9 +163,9 @@ export const getThreads = async (req: RequestWithUser, res: Response) => {
     }
 
     const filter: any = {};
-    const bypassAdmin = getBypassAdmin(req);
+    const scopeToCurrentUser = getScopeToCurrentUser(req);
 
-    if (req.user.isPrivileged && !bypassAdmin) {
+    if (req.user.isPrivileged && !scopeToCurrentUser) {
       if (req.query.user) {
         filter.user = req.query.user;
       }
@@ -203,7 +203,7 @@ export const getThread = async (req: RequestWithUser, res: Response) => {
   if (!req.user) {
     return res.status(401).json({ error: 'Unauthorized' })
   }
-  const bypassAdmin = getBypassAdmin(req);
+  const scopeToCurrentUser = getScopeToCurrentUser(req);
 
   try {
     const { threadId } = req.params
@@ -221,7 +221,7 @@ export const getThread = async (req: RequestWithUser, res: Response) => {
       filters.workspace = req.workspace._id;
     }
 
-    if (req.user.isPrivileged && !bypassAdmin) {
+    if (req.user.isPrivileged && !scopeToCurrentUser) {
       // Admin can access any thread
       delete filters.user;
       delete filters.workspace;
@@ -244,7 +244,7 @@ export const getThread = async (req: RequestWithUser, res: Response) => {
  * Delete a thread
  */
 export const deleteThread = async (req: RequestWithUser, res: Response) => {
-  const bypassAdmin = getBypassAdmin(req);
+  const scopeToCurrentUser = getScopeToCurrentUser(req);
 
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' })
@@ -266,7 +266,7 @@ export const deleteThread = async (req: RequestWithUser, res: Response) => {
       filters.workspace = req.workspace._id;
     }
 
-    if (req.user.isPrivileged && !bypassAdmin) {
+    if (req.user.isPrivileged && !scopeToCurrentUser) {
       // Admin can delete any thread
       delete filters.user;
       delete filters.workspace;

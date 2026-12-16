@@ -104,7 +104,7 @@ Handles chat completion operations, both streaming and non-streaming.
 const stream = await sdk.ai.chat.stream('integration-id', {
   messages: [{ role: 'user', content: 'Hello!' }],
   model: 'gpt-6-luna',
-  queryParams: { bypassAdmin: true }
+  queryParams: { scopeToCurrentUser: true }
 });
 
 // Process the stream
@@ -312,7 +312,7 @@ The `IChatCompletionOptions` interface includes an optional `queryParams` field 
 await sdk.ai.chat.stream('integration-id', {
   messages: [{ role: 'user', content: 'Hello!' }],
   queryParams: {
-    bypassAdmin: true,
+    scopeToCurrentUser: true,
     customParam: 'value'
   }
 });

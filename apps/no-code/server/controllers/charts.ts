@@ -3,7 +3,7 @@ import qs from 'qs'
 import { RequestWithUser } from '@qelos/api-kit/dist/types';
 import { BlueprintPropertyType, CRUDOperation, PermissionScope } from '@qelos/global-types';
 import { IBlueprint } from '../models/blueprint';
-import { getBypassAdmin } from '@qelos/api-kit';
+import { getScopeToCurrentUser } from '@qelos/api-kit';
 import { getUserPermittedScopes } from '../services/entities-permissions.service';
 import { getEntityModel } from '../services/entity-storage.service';
 import { getEntityQuery } from '../services/entities.service';
@@ -37,14 +37,14 @@ interface RequestWithBlueprint extends RequestWithUser {
   } & any;
   blueprint: IBlueprint;
   query: {
-    bypassAdmin?: boolean;
+    scopeToCurrentUser?: boolean;
   } & RequestWithUser['query'];
   permittedScopes: PermissionScope[] | true;
 }
 
 export function checkChartPermissions(req: RequestWithBlueprint, res: Response, next: Function) {
   const blueprint: IBlueprint = req.blueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.READ, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.READ, getScopeToCurrentUser(req));
 
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();

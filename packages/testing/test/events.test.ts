@@ -114,7 +114,7 @@ describe('events of entity changes', () => {
       appUrl: 'http://qelos.mock',
       fetch: mock.fetch,
       extraHeaders: async () => ({ [PERSONA_HEADER]: 'admin@x.com' }),
-      // the administrator SDK sends `bypassAdmin` by default, which a blueprint without permissions refuses
+      // the administrator SDK sends `scopeToCurrentUser` by default, which a blueprint without permissions refuses
       extraQueryParams: () => ({}),
     });
     const created = await admin.entities('todo').create({ title: 'a' });

@@ -47,7 +47,7 @@ export function createSdkContext(options: CreateSdkContextOptions): McpSdkContex
       return headers;
     },
     extraQueryParams: () => ({
-      bypassAdmin: useAdministratorSdk ? 'true' : '',
+      scopeToCurrentUser: useAdministratorSdk ? 'true' : '',
     }),
   };
 

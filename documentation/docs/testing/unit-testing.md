@@ -74,7 +74,7 @@ await expect(todos.update(mine.identifier, { title: 'changed' })).rejects.toThro
 - After `mock.faults.expireAccessTokens()` a signed-in user is a guest: data calls get only what guests may do.
 - A call with no credentials, or with ones the mock never issued (a made-up API token), is not checked. Pass
   `strictPermissions: true` to treat such callers as guests, as production does.
-- An admin who sends `bypassAdmin` is treated as a regular user on data calls. **The administrator SDK sends it by
+- An admin who sends `scopeToCurrentUser` is treated as a regular user on data calls. **The administrator SDK sends it by
   default**, so its `entities(...)` calls need a permission that names the `admin` role, here as in production. Pass
   `extraQueryParams: () => ({})` to the SDK to keep the admin bypass.
 - `entitiesOf(...).remove()` returns the raw response and does not reject: check its `status`.
@@ -255,7 +255,7 @@ const stored = await user.ai.getThread(thread._id!); // the question and the ans
 
 - An agent with `trigger.details.recordThread` requires a thread the caller owns. Other agents ignore the thread.
 - `sdk.ai.agents.chat` keeps each conversation in a thread, creating one when you don't pass a `threadId`.
-- Users see their own threads (in their active workspace). Admins see all of them, unless they send `bypassAdmin`.
+- Users see their own threads (in their active workspace). Admins see all of them, unless they send `scopeToCurrentUser`.
 - Without seeded `agents`, any agent id is accepted. Once you seed some, creating a thread or using `agents.chat`
   with an unknown or inactive agent fails with `404`.
 - The thread title is the start of the first user message. The real service writes one with the model.

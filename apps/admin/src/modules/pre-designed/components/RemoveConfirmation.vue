@@ -25,7 +25,7 @@ async function remove(itemId: string) {
     } else {
       const query = {...props.queryParams};
       if (props.role === 'admin') {
-          query.bypassAdmin = '';
+          query.scopeToCurrentUser = '';
       }
       await sdk.blueprints.entitiesOf(props.resource).remove(itemId, {query});
       reloadBlueprintRequirements(props.resource);

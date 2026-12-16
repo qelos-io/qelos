@@ -53,7 +53,7 @@ All chat completion operations are now available under `sdk.ai.chat`:
 const response = await sdk.ai.chat.chat('integration-id', {
   messages: [{ role: 'user', content: 'Hello!' }],
   model: 'gpt-6-luna',
-  queryParams: { bypassAdmin: true } // Optional query parameters
+  queryParams: { scopeToCurrentUser: true } // Optional query parameters
 });
 
 // Non-streaming chat in thread
@@ -165,7 +165,7 @@ The `IChatCompletionOptions` interface now includes an optional `queryParams` fi
 await sdk.ai.chat.stream('integration-id', {
   messages: [{ role: 'user', content: 'Hello!' }],
   queryParams: {
-    bypassAdmin: true,
+    scopeToCurrentUser: true,
     customParam: 'value'
   }
 });

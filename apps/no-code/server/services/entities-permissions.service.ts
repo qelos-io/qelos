@@ -1,9 +1,9 @@
 import { CRUDOperation, PermissionScope } from '@qelos/global-types';
 import { IBlueprint } from '../models/blueprint';
 
-export function getUserPermittedScopes(user: any, blueprint: IBlueprint, operation: CRUDOperation, bypassAdmin?: boolean): PermissionScope[] | true {
+export function getUserPermittedScopes(user: any, blueprint: IBlueprint, operation: CRUDOperation, scopeToCurrentUser?: boolean): PermissionScope[] | true {
   user ||= { roles: [] };
-  if (!bypassAdmin && user.roles.includes('admin')) {
+  if (!scopeToCurrentUser && user.roles.includes('admin')) {
     return true;
   }
   return Array.from(new Set(

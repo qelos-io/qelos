@@ -24,7 +24,7 @@ A confirmation dialog component for delete actions that supports both CRUD opera
 |------|------|---------|-------------|
 | target | `'crud' \| 'blueprint'` | Required | The type of target to remove - either a CRUD resource or a blueprint entity |
 | resource | string | Required | The resource identifier (e.g., 'users', 'products') |
-| role | string | undefined | Optional role parameter. When set to 'admin', adds bypassAdmin query parameter |
+| role | string | undefined | Optional role parameter. When set to 'admin', adds scopeToCurrentUser query parameter |
 | queryParams | Record<string, string> | undefined | Additional query parameters to include in the request |
 
 ## Events
@@ -37,7 +37,7 @@ A confirmation dialog component for delete actions that supports both CRUD opera
 ## Features
 
 - **Dual Target Support**: Can handle both CRUD operations and blueprint entity removals
-- **Admin Bypass**: Automatically adds bypassAdmin parameter when role is 'admin'
+- **Admin Bypass**: Automatically adds scopeToCurrentUser parameter when role is 'admin'
 - **Blueprint Requirements Reload**: Automatically reloads blueprint requirements after removing blueprint entities
 - **Error Handling**: Gracefully handles removal errors without throwing
 

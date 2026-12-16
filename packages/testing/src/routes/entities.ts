@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { MockHttpError, type RouteContext, type RouteModule } from '../router/router.js';
 import type { Doc, MockState } from '../state/mock-state.js';
 import { generateId } from '../state/ids.js';
-import { isSignedIn, wantsBypassAdmin, type ActorResolver, type MockActor } from './actor.js';
+import { isSignedIn, wantsScopeToCurrentUser, type ActorResolver, type MockActor } from './actor.js';
 import { chartFilter, pieChart, standardChart, sumCard } from './charts.js';
 import {
   buildFilter,
@@ -27,9 +27,9 @@ const PUBLIC_USER_DATA = ['firstName', 'lastName', 'profileImage'];
 const PUBLIC_WS_DATA = ['name', 'logo'];
 
 /** Mirrors `getUserPermittedScopes` of the no-code service. `true` = unrestricted. */
-function permittedScopes(actor: MockActor | null, blueprint: BlueprintDoc, operation: Operation, bypassAdmin: boolean): Scopes {
+function permittedScopes(actor: MockActor | null, blueprint: BlueprintDoc, operation: Operation, scopeToCurrentUser: boolean): Scopes {
   // no actor: not enforced
-  if (!actor || (!bypassAdmin && actor.roles.includes('admin'))) return true;
+  if (!actor || (!scopeToCurrentUser && actor.roles.includes('admin'))) return true;
   const user = actor;
   const scopes = (blueprint.permissions || [])
     .filter((p) => {
@@ -49,8 +49,8 @@ function permittedScopes(actor: MockActor | null, blueprint: BlueprintDoc, opera
 }
 
 /** Throws 403 when not permitted; otherwise returns a predicate limiting the entities the actor may touch. */
-function authorize(actor: MockActor | null, blueprint: BlueprintDoc, operation: Operation, bypassAdmin: boolean) {
-  const scopes = permittedScopes(actor, blueprint, operation, bypassAdmin);
+function authorize(actor: MockActor | null, blueprint: BlueprintDoc, operation: Operation, scopeToCurrentUser: boolean) {
+  const scopes = permittedScopes(actor, blueprint, operation, scopeToCurrentUser);
   if (scopes !== true && !scopes.length) throw new MockHttpError(403, 'not permitted');
   let scopeFilter: (e: Doc) => boolean = () => true;
   if (scopes !== true && !scopes.includes('tenant')) {
@@ -133,7 +133,7 @@ function outerPopulate(
   items: ReturnType<typeof parseOuterPopulate>,
   actor: MockActor | null,
   flat: boolean,
-  bypassAdmin: boolean,
+  scopeToCurrentUser: boolean,
 ) {
   for (const { setKey, target, scope, limit, sort } of items) {
     const targetBp = state.blueprints.findOne((b) => b.identifier === target) as BlueprintDoc | undefined;
@@ -141,7 +141,7 @@ function outerPopulate(
     if (!targetBp || !relation) continue;
     let allowed: (e: Doc) => boolean;
     try {
-      allowed = authorize(actor, targetBp, 'read', bypassAdmin).scopeFilter;
+      allowed = authorize(actor, targetBp, 'read', scopeToCurrentUser).scopeFilter;
     } catch {
       continue;
     }
@@ -186,14 +186,14 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
       const actor = await resolveActor(ctx);
       const blueprint = getBlueprint(state, ctx.params.blueprint);
       const body = ['POST', 'PUT', 'DELETE'].includes(ctx.request.method) ? await ctx.json() : undefined;
-      const { bypassAdmin: _, ...query } = parseQuery(ctx.query);
-      return { actor, blueprint, query: query as Record<string, any>, bypassAdmin: wantsBypassAdmin(ctx, body) };
+      const { scopeToCurrentUser: _, ...query } = parseQuery(ctx.query);
+      return { actor, blueprint, query: query as Record<string, any>, scopeToCurrentUser: wantsScopeToCurrentUser(ctx, body) };
     };
     const base = '/api/blueprints/:blueprint/entities';
 
     router.register('GET', base, async (ctx) => {
-      const { actor, blueprint, query, bypassAdmin } = await context(ctx);
-      const { scopeFilter } = authorize(actor, blueprint, 'read', bypassAdmin);
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { scopeFilter } = authorize(actor, blueprint, 'read', scopeToCurrentUser);
       const flat = flatDefault(query, ctx.request.headers);
       const { limit, skip } = getPagination(query);
       const items = state.entities.list(blueprint.identifier).filter(scopeFilter).filter(buildFilter(query, blueprint));
@@ -201,7 +201,7 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
       const page = items.slice(skip || 0, limit === undefined ? undefined : (skip || 0) + limit);
       const shaped = page.map((e) => present(e, blueprint, flat));
       if (query.$populate) populate(state, blueprint, shaped, flat);
-      if (query.$outerPopulate) outerPopulate(state, blueprint, shaped, parseOuterPopulate(query.$outerPopulate), actor, flat, bypassAdmin);
+      if (query.$outerPopulate) outerPopulate(state, blueprint, shaped, parseOuterPopulate(query.$outerPopulate), actor, flat, scopeToCurrentUser);
       return shaped;
     });
 
@@ -213,8 +213,8 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
     ) =>
       router.register('GET', `/api/blueprints/:blueprint/charts/${path}`, async (ctx) => {
         if (!isSignedIn(await resolveActor(ctx))) return new Response(null, { status: 401 });
-        const { actor, blueprint, query, bypassAdmin } = await context(ctx);
-        const { scopeFilter } = authorize(actor, blueprint, 'read', bypassAdmin);
+        const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+        const { scopeFilter } = authorize(actor, blueprint, 'read', scopeToCurrentUser);
         const entities = state.entities.list(blueprint.identifier).filter(scopeFilter).filter(chartFilter(query, blueprint, parameters));
         return build(entities, blueprint, query, ctx);
       });
@@ -224,8 +224,8 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
     chart(':chartType', ['x'], (entities, blueprint, query, ctx) => standardChart(entities, blueprint, query.x, ctx.params.chartType));
 
     router.register('GET', `${base}/:id`, async (ctx) => {
-      const { actor, blueprint, query, bypassAdmin } = await context(ctx);
-      const { scopeFilter } = authorize(actor, blueprint, 'read', bypassAdmin);
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { scopeFilter } = authorize(actor, blueprint, 'read', scopeToCurrentUser);
       const entity = findEntity(state, blueprint.identifier, ctx.params.id);
       if (!entity || !scopeFilter(entity)) throw new MockHttpError(404, 'entity not found');
       const flat = flatDefault(query, ctx.request.headers);
@@ -235,8 +235,8 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
     });
 
     router.register('POST', base, async (ctx) => {
-      const { actor, blueprint, query, bypassAdmin } = await context(ctx);
-      const { unrestricted } = authorize(actor, blueprint, 'create', bypassAdmin);
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { unrestricted } = authorize(actor, blueprint, 'create', scopeToCurrentUser);
       const body = (await ctx.json()) || {};
       const checks = await valueChecks(blueprint, 'something went wrong with entity creation');
       const metadata = validateMetadata(buildMetadataInput({}, body, blueprint), blueprint, checks);
@@ -268,8 +268,8 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
     });
 
     router.register('PUT', `${base}/:id`, async (ctx) => {
-      const { actor, blueprint, query, bypassAdmin } = await context(ctx);
-      const { unrestricted, scopeFilter } = authorize(actor, blueprint, 'update', bypassAdmin);
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { unrestricted, scopeFilter } = authorize(actor, blueprint, 'update', scopeToCurrentUser);
       const entity = findEntity(state, blueprint.identifier, ctx.params.id);
       if (!entity || !scopeFilter(entity)) throw new MockHttpError(404, 'entity not found');
       const body = (await ctx.json()) || {};
@@ -296,16 +296,16 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
 
     // registered before `:id` so "all" is not treated as an identifier
     router.register('DELETE', `${base}/all`, async (ctx) => {
-      const { actor, blueprint, bypassAdmin } = await context(ctx);
-      const { scopeFilter } = authorize(actor, blueprint, 'delete', bypassAdmin);
+      const { actor, blueprint, scopeToCurrentUser } = await context(ctx);
+      const { scopeFilter } = authorize(actor, blueprint, 'delete', scopeToCurrentUser);
       const targets = state.entities.list(blueprint.identifier).filter(scopeFilter);
       for (const e of targets) state.entities.remove(blueprint.identifier, e._id);
       return { deletedCount: targets.length };
     });
 
     router.register('DELETE', `${base}/:id`, async (ctx) => {
-      const { actor, blueprint, query, bypassAdmin } = await context(ctx);
-      const { scopeFilter } = authorize(actor, blueprint, 'delete', bypassAdmin);
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { scopeFilter } = authorize(actor, blueprint, 'delete', scopeToCurrentUser);
       const entity = findEntity(state, blueprint.identifier, ctx.params.id);
       if (!entity || !scopeFilter(entity)) throw new MockHttpError(404, 'entity not found');
       state.entities.remove(blueprint.identifier, entity._id);

@@ -72,7 +72,7 @@ async function executeBlueprintOperation(
   functionName: string,
   args: any,
   tenant: string,
-  bypassAdmin?: boolean,
+  scopeToCurrentUser?: boolean,
 ): Promise<any> {
   const { isBlueprint, operation, blueprintIdentifier } = isBlueprintOperation(functionName);
   
@@ -85,18 +85,18 @@ async function executeBlueprintOperation(
   
   switch (operation) {
     case 'create':
-      return createBlueprintEntityForUser(tenant, user, blueprintIdentifier, {metadata: args}, bypassAdmin);
+      return createBlueprintEntityForUser(tenant, user, blueprintIdentifier, {metadata: args}, scopeToCurrentUser);
     
     case 'get':
-      return getBlueprintEntityForUser(tenant, user, blueprintIdentifier, args.identifier, bypassAdmin);
+      return getBlueprintEntityForUser(tenant, user, blueprintIdentifier, args.identifier, scopeToCurrentUser);
     
     case 'update':
       // Extract id from args and use the rest as payload
       const { identifier, ...updatePayload } = args;
-      return updateBlueprintEntityForUser(tenant, user, blueprintIdentifier, { identifier, metadata: updatePayload }, bypassAdmin);
+      return updateBlueprintEntityForUser(tenant, user, blueprintIdentifier, { identifier, metadata: updatePayload }, scopeToCurrentUser);
     
     case 'delete':
-      return deleteBlueprintEntityForUser(tenant, user, blueprintIdentifier, args.identifier, bypassAdmin);
+      return deleteBlueprintEntityForUser(tenant, user, blueprintIdentifier, args.identifier, scopeToCurrentUser);
     
     case 'list':
       // Use query if provided, otherwise empty object
@@ -123,7 +123,7 @@ async function executeBlueprintOperation(
       if (updatedTo) {
         query[`metadata.updated[$lte]`] = new Date(updatedTo).toJSON();
       }
-      const list = await getBlueprintEntitiesForUser(tenant, user, blueprintIdentifier, query, bypassAdmin);
+      const list = await getBlueprintEntitiesForUser(tenant, user, blueprintIdentifier, query, scopeToCurrentUser);
       if ($fields instanceof Array) {
         return list.map(row => $fields.reduce((all, field) => {
           all[field] = row[field] || row.metadata[field];
@@ -324,7 +324,7 @@ export async function executeFunctionCalls(
   tenant: string,
   sendSSE?: ChatCompletionService.SSEHandler,
   eventPrefix: string = '',
-  bypassAdmin?: boolean,
+  scopeToCurrentUser?: boolean,
 ): Promise<any[]> {
   const functionResults: any[] = [];
   let stopHeartbeat: (() => void) | null = null;
@@ -441,7 +441,7 @@ export async function executeFunctionCalls(
               
               // Execute the integration or blueprint operation with timeout
               const executionPromise = isBlueprint
-                ? executeBlueprintOperation(req, functionCall.function.name, args, tenant, bypassAdmin)
+                ? executeBlueprintOperation(req, functionCall.function.name, args, tenant, scopeToCurrentUser)
                 : targetIntegration.handler
                   ? targetIntegration.handler(req, args)
                   : triggerIntegrationSource(tenant, targetIntegration.target.source, {

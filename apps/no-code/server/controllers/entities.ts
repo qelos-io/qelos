@@ -17,7 +17,7 @@ import {
   validateEntityRelations,
 } from '../services/entities.service';
 import { getUserPermittedScopes } from '../services/entities-permissions.service';
-import { emitPlatformEvent, getBypassAdmin, ResponseError } from '@qelos/api-kit';
+import { emitPlatformEvent, getScopeToCurrentUser, ResponseError } from '@qelos/api-kit';
 import { getUsersByIds, getWorkspaces } from '../services/users';
 import type { Request, Response } from 'express';
 import { hasGuestReachedLimit } from '../services/guest-request-limit';
@@ -174,7 +174,7 @@ function markWrappedResponseDeprecated(req: Request, res: Response) {
 
 export async function getAllBlueprintEntities(req, res) {
   const blueprint = req.blueprint as IBlueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.READ, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.READ, getScopeToCurrentUser(req));
 
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();
@@ -199,9 +199,8 @@ export async function getAllBlueprintEntities(req, res) {
     delete query.$flat;
     delete query.$q;
     delete query.$qProps;
-    if ('bypassAdmin' in req.query) {
-      delete query.bypassAdmin;
-    }
+    if ('bypassAdmin' in req.query) delete query.bypassAdmin;
+    if ('scopeToCurrentUser' in req.query) delete query.scopeToCurrentUser;
     const sort = getSortQuery(req);
     // $skip (offset) and $page (1-based) are both supported; $skip wins when both are sent
     const pagination = getPagination(req.query);
@@ -343,7 +342,7 @@ export async function getAllBlueprintEntities(req, res) {
           if (!relation) {
             return;
           }
-          const permission = getUserPermittedScopes(req.user, queryBuilder.blueprint, CRUDOperation.READ, getBypassAdmin(req));
+          const permission = getUserPermittedScopes(req.user, queryBuilder.blueprint, CRUDOperation.READ, getScopeToCurrentUser(req));
           if (permission === true || permission.length > 0) {
             const entityQuery = getEntityQuery({ blueprint: queryBuilder.blueprint, req, permittedScopes: permission });
             if (queryBuilder.scope === PermissionScope.USER) {
@@ -411,7 +410,7 @@ export async function getAllBlueprintEntities(req, res) {
 export async function getSingleBlueprintEntity(req, res) {
   const entityIdentifier = req.params.entityIdentifier;
   const blueprint: IBlueprint = req.blueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.READ, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.READ, getScopeToCurrentUser(req));
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();
     return;
@@ -477,7 +476,7 @@ export async function createBlueprintEntity(req, res) {
   }
 
   const blueprint: IBlueprint = req.blueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.CREATE, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.CREATE, getScopeToCurrentUser(req));
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();
     return;
@@ -561,7 +560,7 @@ export async function updateBlueprintEntity(req, res) {
 
   const entityIdentifier = req.params.entityIdentifier;
   const blueprint: IBlueprint = req.blueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.UPDATE, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.UPDATE, getScopeToCurrentUser(req));
   const shouldFlat = shouldFlattenResponse(req);
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();
@@ -646,7 +645,7 @@ export async function removeBlueprintEntity(req, res) {
   }
   const entityIdentifier = req.params.entityIdentifier;
   const blueprint: IBlueprint = req.blueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.DELETE, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.DELETE, getScopeToCurrentUser(req));
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();
     return;
@@ -706,7 +705,7 @@ export async function removeAllBlueprintEntities(req, res) {
   const blueprintIdentifier = req.params.blueprintIdentifier.toString();
 
   const blueprint: IBlueprint = req.blueprint;
-  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.DELETE, getBypassAdmin(req));
+  const permittedScopes = getUserPermittedScopes(req.user, blueprint, CRUDOperation.DELETE, getScopeToCurrentUser(req));
   if (!(permittedScopes === true || permittedScopes.length > 0)) {
     res.status(403).json({ message: 'not permitted' }).end();
     return;

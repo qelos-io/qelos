@@ -24,7 +24,7 @@ const route = useRoute();
 const router = useRouter();
 
 const removeWithConfirm = useConfirmAction(store.remove);
-const removeAllEntities = useConfirmAction((identifier: string) => sdk.blueprints.entitiesOf(identifier).remove('all', { query: { bypassAdmin: '' } }));
+const removeAllEntities = useConfirmAction((identifier: string) => sdk.blueprints.entitiesOf(identifier).remove('all', { query: { scopeToCurrentUser: '' } }));
 
 const currentView = computed<'list' | 'graph'>(() => (route.query.view as 'list' | 'graph') || 'list');
 const filteredBlueprints = computed(() => filterBlueprints(store.blueprints, props.q));

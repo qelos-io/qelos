@@ -64,7 +64,7 @@ export function convertQueryValuesByType(query: any, blueprint: IBlueprint) {
  */
 export function getChartFilter(query: Record<string, any>, blueprint: IBlueprint, parameters: string[] = []) {
   const filter = { ...query };
-  for (const parameter of [...parameters, 'bypassAdmin']) {
+  for (const parameter of [...parameters, 'bypassAdmin', 'scopeToCurrentUser']) {
     delete filter[parameter];
   }
   convertQueryToMetadata(filter, blueprint);

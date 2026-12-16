@@ -35,7 +35,7 @@ describe('getChartFilter', () => {
     assert.deepStrictEqual(getChartFilter({ identifier: 'a', user: 'u1' }, blueprint), { identifier: 'a', user: 'u1' });
   });
 
-  it("should leave out the chart's own parameters and bypassAdmin, even when a property shares their name", () => {
+  it("should leave out the chart's own parameters, scopeToCurrentUser and bypassAdmin, even when a property shares their name", () => {
     assert.deepStrictEqual(getChartFilter({ x: 'status', bypassAdmin: 'true' }, blueprint, ['x']), {});
     assert.deepStrictEqual(getChartFilter({ sum: 'price', groupBy: 'status', x: 'a' }, blueprint, ['sum', 'groupBy']), {
       'metadata.x': 'a',

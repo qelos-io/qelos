@@ -17,7 +17,7 @@ start({
     qelosPassword: process.env.QELOS_PASSWORD || 'admin',
     sdkOptions: {
       forceRefresh: true,
-      extraQueryParams: () => ({ bypassAdmin: ''})
+      extraQueryParams: () => ({ scopeToCurrentUser: ''})
     }
   },
 });

@@ -279,7 +279,7 @@ export function matches(actual: any, cond: any, type?: string): boolean {
   return true;
 }
 
-const RESERVED = new Set(['$populate', '$sort', '$limit', '$page', '$skip', '$outerPopulate', '$flat', '$q', '$qProps', '$select', 'bypassAdmin']);
+const RESERVED = new Set(['$populate', '$sort', '$limit', '$page', '$skip', '$outerPopulate', '$flat', '$q', '$qProps', '$select', 'bypassAdmin', 'scopeToCurrentUser']);
 
 /** Build a predicate from the query params: property filters (+ operators), system field filters and `$q`. */
 export function buildFilter(query: Record<string, any>, blueprint: BlueprintDoc): (entity: Doc) => boolean {

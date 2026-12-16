@@ -95,13 +95,15 @@ const roles = await sdk.administrator.roles.getExistingRoles();
 | API token management | Cookie or OAuth auth + `tokenAuthenticationPermissions` config |
 | Custom plugins / lambdas | Author-defined; plugins receive the resolved user and workspace |
 
-## bypassAdmin
+## scopeToCurrentUser
 
 Admins implicitly see "all data" on many list endpoints. To opt out and
-fetch only your own scope, pass `bypassAdmin: true` (or send the
-`x-bypass-admin: true` header). Useful when the same code path runs as
+fetch only your own scope, pass `scopeToCurrentUser: true` (or send the
+`x-scope-to-current-user: true` header). Useful when the same code path runs as
 both an admin and a regular user. See
-[Token Refresh / bypassAdmin](/sdk/token_refresh#default-behavior).
+[Token Refresh / scopeToCurrentUser](/sdk/token_refresh#default-behavior).
+
+> **Deprecated alias:** `bypassAdmin` and `x-bypass-admin` are still accepted for backward compatibility.
 
 ## Common patterns
 

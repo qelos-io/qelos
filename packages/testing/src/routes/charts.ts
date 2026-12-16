@@ -27,7 +27,7 @@ function matchesProperty(value: unknown, condition: any, type: string | undefine
 /** The filters of a chart request. `parameters` are the chart's own (like `x`), which are not filters. */
 export function chartFilter(query: Record<string, any>, blueprint: BlueprintDoc, parameters: string[] = []): (entity: Doc) => boolean {
   const checks = Object.entries(query)
-    .filter(([key]) => !parameters.includes(key) && key !== 'bypassAdmin' && !key.startsWith('$'))
+    .filter(([key]) => !parameters.includes(key) && key !== 'bypassAdmin' && key !== 'scopeToCurrentUser' && !key.startsWith('$'))
     .map(([key, condition]) => (entity: Doc) => {
       // a property filters by its name or as `metadata.<name>`
       const name = key.startsWith('metadata.') ? key.slice('metadata.'.length) : blueprint.properties?.[key] ? key : undefined;

@@ -206,7 +206,7 @@ The blueprint `permissions` / `permissionScope` are then enforced like the real 
 
 **Without any of the four, permissions are not enforced** (everything is allowed): no credentials at all, or ones the mock never issued, such as a made-up API token. The real service treats that caller as a guest; `strictPermissions: true` does the same. The `authenticate` option replaces this whole resolution.
 
-An admin who sends `bypassAdmin` (body, `?bypassAdmin=true` or the `x-bypass-admin` header) is treated as a regular user on entity routes. The administrator SDK sends it by default.
+An admin who sends `scopeToCurrentUser` (body, `?scopeToCurrentUser=true` or the `x-scope-to-current-user` header) is treated as a regular user on entity routes. The administrator SDK sends it by default. The deprecated aliases `bypassAdmin` / `x-bypass-admin` are still accepted.
 
 ### Other endpoints
 

@@ -55,37 +55,37 @@ By default, token refresh is disabled. To enable automatic token refresh for req
 ```typescript
 // This request will attempt to refresh the token if it receives a 401 response
 const data = await sdk.workspaces.getList({
-  bypassAdmin: true
+  scopeToCurrentUser: true
 });
 ```
 
 #### Default Behavior
 
-If you don't specify the `bypassAdmin` option, it defaults to `false`, meaning that if you're the admin - you'll retrieve all data of all users.
+If you don't specify the `scopeToCurrentUser` option, it defaults to `false`, meaning that if you're the admin - you'll retrieve all data of all users.
 
-If you specify the `bypassAdmin` option to `true`, you will get only your own data, even if you're the admin.
+If you specify the `scopeToCurrentUser` option to `true`, you will get only your own data, even if you're the admin.
 
-**How to pass bypassAdmin:** The backend accepts it via query (`?bypassAdmin=true`), body (`{ "bypassAdmin": true }` for POST/PUT), or header (`x-bypass-admin: true` or `x-bypass-admin: 1`). When using the Netlify API proxy plugin, you can set `bypass_admin = true` in plugin inputs so the proxy adds the header on every request (see [API Proxy](/plugins/api-proxy#bypass-admin)).
+**How to pass scopeToCurrentUser:** The backend accepts it via query (`?scopeToCurrentUser=true`), body (`{ "scopeToCurrentUser": true }` for POST/PUT), or header (`x-scope-to-current-user: true` or `x-scope-to-current-user: 1`). The deprecated aliases `bypassAdmin` / `x-bypass-admin` are still accepted.
 
 ```typescript
 // This request will NOT attempt to refresh the token if it receives a 401 response
 const data = await sdk.workspaces.getList();
 // Equivalent to:
-// const data = await sdk.workspaces.getList({ bypassAdmin: false });
+// const data = await sdk.workspaces.getList({ scopeToCurrentUser: false });
 ```
 
 #### Example Use Case
 
 ```typescript
 // Function that handles API calls with configurable token refresh
-async function fetchData(bypassAdmin = false) {
+async function fetchData(scopeToCurrentUser = false) {
   try {
     const response = await sdk.workspaces.getList({
-      bypassAdmin,
+      scopeToCurrentUser,
     });
     return response;
   } catch (error) {
-    if (error.status === 401 && !bypassAdmin) {
+    if (error.status === 401 && !scopeToCurrentUser) {
       console.log('Authentication failed and token refresh was disabled');
       // Handle 401 error manually when token refresh is disabled
       return null;

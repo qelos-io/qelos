@@ -8,7 +8,7 @@ const extraQueryForSdk = computed(() => {
     return {};
   }
   return {
-    bypassAdmin: isLoadingDataAsUser.value ? 'true' : '',
+    scopeToCurrentUser: isLoadingDataAsUser.value ? 'true' : '',
   };
 });
 

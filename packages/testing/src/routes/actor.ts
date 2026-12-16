@@ -97,15 +97,21 @@ export function createActorResolver(authenticate: Authenticate): ActorResolver {
 }
 
 /**
- * Whether the caller asks to be treated as a regular user, like `getBypassAdmin` of the services: `bypassAdmin` in
- * the body, else `?bypassAdmin=true`, else the `x-bypass-admin` header. The administrator SDK sends the query
- * parameter by default.
+ * Whether the caller asks to be treated as a regular user: `scopeToCurrentUser` (or the deprecated `bypassAdmin`)
+ * in the body, else `?scopeToCurrentUser=true`, else the `x-scope-to-current-user` header. The administrator SDK
+ * sends the query parameter by default.
  */
-export function wantsBypassAdmin(ctx: RouteContext, body?: { bypassAdmin?: unknown }): boolean {
+export function wantsScopeToCurrentUser(ctx: RouteContext, body?: { scopeToCurrentUser?: unknown; bypassAdmin?: unknown }): boolean {
+  if (body?.scopeToCurrentUser !== undefined) return !!body.scopeToCurrentUser;
   if (body?.bypassAdmin !== undefined) return !!body.bypassAdmin;
+  if (ctx.query.get('scopeToCurrentUser') === 'true') return true;
   if (ctx.query.get('bypassAdmin') === 'true') return true;
-  return ['true', '1'].includes(ctx.request.headers.get('x-bypass-admin') ?? '');
+  const h = ctx.request.headers.get('x-scope-to-current-user') ?? ctx.request.headers.get('x-bypass-admin');
+  return ['true', '1'].includes(h ?? '');
 }
+
+/** @deprecated use {@link wantsScopeToCurrentUser} */
+export const wantsBypassAdmin = wantsScopeToCurrentUser;
 
 /** Whether the caller may do what the roles may. No actor means the mock does not enforce permissions. */
 export function mayAct(actor: MockActor | null, roles: string[]): boolean {

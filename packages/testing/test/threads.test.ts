@@ -60,7 +60,7 @@ describe('sdk.ai threads', () => {
     await assert.rejects(bob.ai.deleteThread(mine._id));
     assert.equal((await admin.ai.listThreads()).length, 2);
     assert.deepEqual((await admin.ai.listThreads({ integration: forgetful })).map((t: any) => t._id), [his._id]);
-    assert.equal((await admin.ai.listThreads({ bypassAdmin: 'true' })).length, 0);
+    assert.equal((await admin.ai.listThreads({ scopeToCurrentUser: 'true' })).length, 0);
     assert.equal((await admin.ai.getThread(mine._id))._id, mine._id);
   });
 });

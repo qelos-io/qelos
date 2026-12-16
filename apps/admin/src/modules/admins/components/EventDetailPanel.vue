@@ -422,7 +422,7 @@ watch(
     try {
       const entity = await sdk.blueprints
         .entitiesOf(blueprintId)
-        .getEntity(entityId, { query: { bypassAdmin: "" } });
+        .getEntity(entityId, { query: { scopeToCurrentUser: "" } });
       if (lastBlueprintRequestKey === requestKey) {
         blueprintEntity.value = entity;
       }

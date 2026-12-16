@@ -196,22 +196,31 @@ describe('strictPermissions: callers the mock cannot identify are guests', () =>
   });
 });
 
-describe('bypassAdmin: an administrator asks to be treated as a regular user', () => {
+describe('scopeToCurrentUser: an administrator asks to be treated as a regular user', () => {
   const admin = { [PERSONA_HEADER]: 'admin@x.com' };
   const setupMock = () => createMockQelos({ seed, logger: () => {} });
   const post = (mock: ReturnType<typeof createMockQelos>, bp: string, headers: Record<string, string> = {}, body: object = {}, query = '') =>
     mock.fetch(`/api/blueprints/${bp}/entities${query}`, { method: 'POST', headers: { ...admin, ...headers }, body: JSON.stringify({ title: 'x', ...body }) });
 
-  test('by query, header or body', async () => {
+  test('by query, header or body (scopeToCurrentUser)', async () => {
     const mock = setupMock();
     assert.equal((await post(mock, 'note')).status, 200);
     // `note` grants the `user` role only
+    assert.equal((await post(mock, 'note', {}, {}, '?scopeToCurrentUser=true')).status, 403);
+    assert.equal((await post(mock, 'note', { 'x-scope-to-current-user': '1' })).status, 403);
+    assert.equal((await post(mock, 'note', {}, { scopeToCurrentUser: true })).status, 403);
+    // the body wins over the query
+    assert.equal((await post(mock, 'note', {}, { scopeToCurrentUser: false }, '?scopeToCurrentUser=true')).status, 200);
+    // `secret` grants the admin role itself, so it stays allowed
+    assert.equal((await post(mock, 'secret', {}, {}, '?scopeToCurrentUser=true')).status, 200);
+  });
+
+  test('by query, header or body (bypassAdmin, deprecated)', async () => {
+    const mock = setupMock();
     assert.equal((await post(mock, 'note', {}, {}, '?bypassAdmin=true')).status, 403);
     assert.equal((await post(mock, 'note', { 'x-bypass-admin': '1' })).status, 403);
     assert.equal((await post(mock, 'note', {}, { bypassAdmin: true })).status, 403);
-    // the body wins over the query
     assert.equal((await post(mock, 'note', {}, { bypassAdmin: false }, '?bypassAdmin=true')).status, 200);
-    // `secret` grants the admin role itself, so it stays allowed
     assert.equal((await post(mock, 'secret', {}, {}, '?bypassAdmin=true')).status, 200);
   });
 
@@ -219,10 +228,10 @@ describe('bypassAdmin: an administrator asks to be treated as a regular user', (
     const mock = setupMock();
     await post(mock, 'secret');
     const get = async (path: string) => mock.fetch(path, { headers: admin });
-    assert.equal(((await (await get('/api/blueprints/secret/entities?bypassAdmin=true')).json()) as any[]).length, 1);
+    assert.equal(((await (await get('/api/blueprints/secret/entities?scopeToCurrentUser=true')).json()) as any[]).length, 1);
     for (const path of ['/api/blueprints/note/entities', '/api/blueprints/note/charts/count']) {
       assert.equal((await get(path)).status, 200);
-      assert.equal((await get(`${path}?bypassAdmin=true`)).status, 403);
+      assert.equal((await get(`${path}?scopeToCurrentUser=true`)).status, 403);
     }
   });
 
