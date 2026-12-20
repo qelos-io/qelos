@@ -63,6 +63,24 @@ export const OPENAI_MODELS: AIModel[] = [
     contextWindow: 1000000,
     provider: 'openai',
   },
+  {
+    label: 'GPT-5.1',
+    identifier: 'gpt-5.1',
+    value: 'gpt-5.1',
+    description: 'GPT-5 series model',
+    maxTokens: 128000,
+    contextWindow: 400000,
+    provider: 'openai',
+  },
+  {
+    label: 'GPT-5',
+    identifier: 'gpt-5',
+    value: 'gpt-5',
+    description: 'Original GPT-5 model',
+    maxTokens: 128000,
+    contextWindow: 400000,
+    provider: 'openai',
+  },
 ];
 
 export const GEMINI_MODELS: AIModel[] = [

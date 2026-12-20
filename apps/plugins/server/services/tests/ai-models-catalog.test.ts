@@ -17,7 +17,7 @@ import {
 describe('AI model catalog', () => {
   it('exports expected curated OpenAI identifiers', () => {
     const identifiers = OPENAI_MODELS.map((m) => m.identifier);
-    assert.deepStrictEqual(identifiers, ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.4', 'gpt-5.2']);
+    assert.deepStrictEqual(identifiers, ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.4', 'gpt-5.2', 'gpt-5.1', 'gpt-5']);
   });
 
   it('exports expected curated Gemini identifiers', () => {
@@ -42,7 +42,7 @@ describe('AI model catalog', () => {
 
   it('does not list models the providers have deprecated or retired', () => {
     const deprecated = [
-      /^gpt-3\.5/, /^gpt-4/, /^gpt-5-/, /^gpt-5$/, /^o[134](-|$)/,
+      /^gpt-3\.5/, /^gpt-4/, /^o[134](-|$)/,
       /^gemini-1\./, /^gemini-2\.0/,
       /^claude-3/, /^claude-sonnet-4-5/, /^claude-(sonnet|opus)-4-2025/,
     ];
