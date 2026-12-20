@@ -17,7 +17,7 @@ import {
 describe('AI model catalog', () => {
   it('exports expected curated OpenAI identifiers', () => {
     const identifiers = OPENAI_MODELS.map((m) => m.identifier);
-    assert.deepStrictEqual(identifiers, ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.4', 'gpt-5.2', 'gpt-5.1', 'gpt-5']);
+    assert.deepStrictEqual(identifiers, ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.5', 'gpt-5.4', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'gpt-5-mini']);
   });
 
   it('exports expected curated Gemini identifiers', () => {

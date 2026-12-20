@@ -8,7 +8,7 @@ const AI_PROVIDER_KINDS = ['openai', 'claudeai', 'gemini'];
 
 // Keep in sync with packages/global-types/ai-models.ts (the CLI ships standalone, without that package).
 const MODELS_BY_PROVIDER = {
-  openai: ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.4', 'gpt-5.2', 'gpt-5.1', 'gpt-5'],
+  openai: ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.5', 'gpt-5.4', 'gpt-5.2', 'gpt-5.1', 'gpt-5', 'gpt-5-mini'],
   claudeai: [
     'claude-fable-5-1',
     'claude-opus-5-5',
