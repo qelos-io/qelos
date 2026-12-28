@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createClient } from 'redis';
 import logger from '../logger';
-import type { StreamedEvent } from './visibility';
+import type { StreamedEvent } from './viewer';
 
 export interface Entry {
   id: string;

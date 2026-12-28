@@ -22,7 +22,7 @@ export default class QelosAdministratorSDK<T = any> extends QelosSDK {
   manageConfigurations: QlManageConfigurations;
   manageBlueprints: QlManageBlueprints;
   drafts: QlDrafts;
-  declare events: QlEvents;
+  events: QlEvents;
   adminWorkspaces: QlAdminWorkspaces;
   roles: QlRoles;
   integrationSources: QlIntegrationSources;

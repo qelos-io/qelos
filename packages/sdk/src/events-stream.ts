@@ -24,10 +24,10 @@ export interface IEventsStream {
   close(): void;
 }
 
-const PATH = '/api/events/stream';
+const PATH = '/api/events';
 const MAX_DELAY = 30_000;
 /** statuses that will not change by trying again */
-const FATAL = new Set([401, 403, 404]);
+const FATAL = new Set([401, 403, 404, 406]);
 
 /**
  * Reads a server sent events body. `onMessage` gets every message, and `onId` the latest id.
@@ -80,8 +80,8 @@ export default class QlEventsStream extends BaseSDK {
   }
 
   /**
-   * Listens to the events of the app, reconnecting and resuming until closed. Admins receive every
-   * event of the tenant, other users their own and their workspace's, of the types open to users.
+   * Listens to the events of the app, reconnecting and resuming until closed. For admins only:
+   * every event of the tenant arrives.
    */
   subscribe({ onEvent, onGap, onError, lastEventId, ...filters }: IEventsStreamOptions): IEventsStream {
     const abort = new AbortController();
@@ -115,6 +115,13 @@ export default class QlEventsStream extends BaseSDK {
               return;
             }
             throw error;
+          }
+
+          // a server without the stream answers with the list of past events
+          if (!res.headers.get('content-type')?.includes('text/event-stream')) {
+            await res.body.cancel();
+            onError?.(new Error('the server does not stream events'), true);
+            return;
           }
 
           delay = 1000;

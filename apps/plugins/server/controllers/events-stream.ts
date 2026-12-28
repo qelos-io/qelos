@@ -1,10 +1,9 @@
 /**
- * `GET /api/events/stream`: server sent events. Only loaded when `EVENTS_STREAM` is on.
+ * `GET /api/events` with `Accept: text/event-stream`. Only loaded when `EVENTS_STREAM` is on.
+ * The route lets privileged users only through.
  */
-import { getScopeToCurrentUser } from '@qelos/api-kit';
-import { privilegedEditingRoles } from '../../config';
 import type { Hub } from '../services/events-stream/hub';
-import type { EventPattern, Viewer } from '../services/events-stream/visibility';
+import type { Viewer } from '../services/events-stream/viewer';
 import logger from '../services/logger';
 
 const LAST_EVENT_ID = /^\d+-\d+$/;
@@ -15,12 +14,9 @@ function listOf(value: unknown): string[] | undefined {
 }
 
 export function getViewer(req: any): Viewer {
-  const user = req.user;
   return {
     tenant: req.headers.tenant,
-    userId: String(user._id || ''),
-    workspaceId: user.workspace?._id ? String(user.workspace._id) : undefined,
-    all: !getScopeToCurrentUser(req) && !!user.roles?.some(role => privilegedEditingRoles.includes(role)),
+    userId: String(req.user._id || ''),
     filters: {
       kind: listOf(req.query.kind),
       eventName: listOf(req.query.eventName),
@@ -29,17 +25,12 @@ export function getViewer(req: any): Viewer {
   };
 }
 
-export function createStreamHandler(hub: Hub, userEvents: EventPattern[]) {
+export function createStreamHandler(hub: Hub) {
   return async function streamEvents(req, res) {
-    const viewer = getViewer(req);
-    if (!viewer.all && !userEvents.length) {
-      res.status(403).json({ message: 'the events stream is not open to users' }).end();
-      return;
-    }
     const lastEventId = String(req.headers['last-event-id'] || req.query.lastEventId || '');
 
     try {
-      const added = await hub.add(res, viewer, () => {
+      const added = await hub.add(res, getViewer(req), () => {
         res.writeHead(200, {
           'content-type': 'text/event-stream',
           'cache-control': 'no-cache, no-transform, private',

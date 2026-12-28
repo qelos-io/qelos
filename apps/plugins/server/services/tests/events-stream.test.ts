@@ -2,43 +2,24 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHub, Connection } from '../events-stream/hub';
 import { compareIds, Entry, EventsTransport } from '../events-stream/transport';
-import { canSee, parsePatterns, StreamedEvent, Viewer } from '../events-stream/visibility';
+import { isWanted, StreamedEvent, Viewer } from '../events-stream/viewer';
 
 const event = (extra: Partial<StreamedEvent> = {}): StreamedEvent =>
   ({ tenant: 't1', source: 'blueprints', kind: 'post', eventName: 'create', user: 'u1', ...extra });
-const viewer = (extra: Partial<Viewer> = {}): Viewer => ({ tenant: 't1', userId: 'u1', all: false, filters: {}, ...extra });
-const open = parsePatterns('blueprints:post:*');
+const viewer = (extra: Partial<Viewer> = {}): Viewer => ({ tenant: 't1', userId: 'u1', filters: {}, ...extra });
 
-describe('who sees an event', () => {
-  test('nobody sees another tenant, not even an admin', () => {
-    assert.equal(canSee(viewer({ all: true }), event({ tenant: 't2' }), open), false);
+describe('which events a listener gets', () => {
+  test('nothing of another tenant', () => {
+    assert.equal(isWanted(viewer(), event({ tenant: 't2' })), false);
   });
 
-  test('a privileged user sees every event of the tenant', () => {
-    assert.equal(canSee(viewer({ all: true }), event({ user: 'other', kind: 'secret' }), []), true);
-  });
-
-  test('a user sees nothing unless the type is open', () => {
-    assert.equal(canSee(viewer(), event(), []), false);
-    assert.equal(canSee(viewer(), event({ kind: 'invoice' }), open), false);
-  });
-
-  test('a user sees their own events and those of their workspace', () => {
-    assert.equal(canSee(viewer(), event(), open), true);
-    assert.equal(canSee(viewer(), event({ user: 'u2' }), open), false);
-    assert.equal(canSee(viewer({ workspaceId: 'w1' }), event({ user: 'u2', metadata: { workspace: 'w1' } }), open), true);
-    assert.equal(canSee(viewer({ workspaceId: 'w1' }), event({ user: 'u2', workspace: 'w2' }), open), false);
-    assert.equal(canSee(viewer({ userId: '' }), event({ user: undefined }), open), false);
+  test('every event of the tenant, whoever it belongs to', () => {
+    assert.equal(isWanted(viewer(), event({ user: 'other', kind: 'secret' })), true);
   });
 
   test('filters narrow the stream', () => {
-    assert.equal(canSee(viewer({ all: true, filters: { eventName: ['delete'] } }), event(), []), false);
-    assert.equal(canSee(viewer({ all: true, filters: { kind: ['post'] } }), event(), []), true);
-  });
-
-  test('a source may hold a colon', () => {
-    assert.deepEqual(parsePatterns('plugin:shop:order:*'), [['plugin:shop', 'order', '*']]);
-    assert.throws(() => parsePatterns('order'), /source:kind:eventName/);
+    assert.equal(isWanted(viewer({ filters: { eventName: ['delete'] } }), event()), false);
+    assert.equal(isWanted(viewer({ filters: { kind: ['post'] } }), event()), true);
   });
 });
 
@@ -75,7 +56,7 @@ function connection() {
   return state satisfies Connection;
 }
 
-const options = { userEvents: open, heartbeat: 60_000, maxAge: 60_000, maxConnectionsPerUser: 2, maxBuffered: 100 };
+const options = { heartbeat: 60_000, maxAge: 60_000, maxConnectionsPerUser: 2, maxBuffered: 100 };
 
 describe('hub', () => {
   test('delivers live events, and replays the missed ones once', async () => {
@@ -86,7 +67,7 @@ describe('hub', () => {
     await hub.publish(event({ eventName: 'a' }));
     first.end();
     await hub.publish(event({ eventName: 'b' }));
-    await hub.publish(event({ eventName: 'hidden', user: 'u2' }));
+    await hub.publish(event({ eventName: 'elsewhere', tenant: 't2' }));
 
     const second = connection();
     await hub.add(second, viewer(), () => {}, '1-1');

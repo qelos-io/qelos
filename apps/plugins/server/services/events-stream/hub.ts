@@ -1,5 +1,5 @@
 import { compareIds, Entry, EventsTransport } from './transport';
-import { canSee, EventPattern, StreamedEvent, Viewer } from './visibility';
+import { isWanted, StreamedEvent, Viewer } from './viewer';
 
 /** What the hub needs from an HTTP response. */
 export interface Connection {
@@ -11,7 +11,6 @@ export interface Connection {
 }
 
 export interface HubOptions {
-  userEvents: EventPattern[];
   heartbeat: number;
   /** a connection is closed after this long, so the client authenticates again */
   maxAge: number;
@@ -45,7 +44,7 @@ export function createHub(transport: EventsTransport, options: HubOptions) {
   function deliver(entry: Entry) {
     let chunk: string | undefined;
     for (const client of tenants.get(entry.event.tenant) || []) {
-      if (!canSee(client.viewer, entry.event, options.userEvents)) continue;
+      if (!isWanted(client.viewer, entry.event)) continue;
       if (client.pending) {
         client.pending.push(entry);
       } else {
@@ -85,7 +84,7 @@ export function createHub(transport: EventsTransport, options: HubOptions) {
       if (trimmed) send(client, 'event: gap\ndata: {}\n\n');
       for (const entry of entries) {
         cursor = entry.id;
-        if (canSee(viewer, entry.event, options.userEvents)) send(client, frame(entry));
+        if (isWanted(viewer, entry.event)) send(client, frame(entry));
       }
     }
     // gives the client a position to resume from even before its first event

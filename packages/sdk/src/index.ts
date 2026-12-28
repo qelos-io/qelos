@@ -10,7 +10,6 @@ import QlBlueprintEntities from './blueprints-entities.js';
 import QlAI from './ai/index.js';
 import QlLambdas from './lambdas.js';
 import QlPayments from './payments.js';
-import QlEventsStream from './events-stream.js';
 
 const noExtraHeadersUrls = new Set([
   '/api/token/refresh',
@@ -67,7 +66,6 @@ export default class QelosSDK extends BaseSDK {
   ai: QlAI;
   lambdas: QlLambdas;
   payments: QlPayments;
-  events: QlEventsStream;
 
   constructor(private options: QelosSDKOptions) {
     super(options);
@@ -80,7 +78,6 @@ export default class QelosSDK extends BaseSDK {
     this.ai = new QlAI(this.options);
     this.lambdas = new QlLambdas(this.options);
     this.payments = new QlPayments(this.options);
-    this.events = new QlEventsStream(this.options);
 
     const isBrowser = globalThis.navigator && globalThis.window && globalThis.document
 

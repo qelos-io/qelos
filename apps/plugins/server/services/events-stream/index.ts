@@ -22,5 +22,5 @@ export async function loadEventsStream() {
     hub.publish(event.toObject()).catch(err => logger.error('failed to publish an event to the stream', err.message));
   });
 
-  return createStreamHandler(hub, settings.userEvents);
+  return createStreamHandler(hub);
 }
