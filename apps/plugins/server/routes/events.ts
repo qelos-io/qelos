@@ -4,10 +4,24 @@ import { createEvent, getAllEvents, getEvent, getEventsCount, getEventsSum, getE
 
 const eventsRouter = getRouter();
 
+let streamEvents = (_req, res) => res.status(406).json({ message: 'the events stream is not enabled' }).end();
+
+export async function loadEventsStream() {
+  // without the setting, the code of the stream is not even loaded
+  if (process.env.EVENTS_STREAM === 'true') {
+    streamEvents = await (await import('../services/events-stream')).loadEventsStream();
+  }
+}
+
+/** The same events, as a page of the past ones or as a stream of the coming ones. */
+function listOrStream(req, res) {
+  return req.headers.accept?.includes('text/event-stream') ? streamEvents(req, res) : getAllEvents(req, res);
+}
+
 const AUTHENTICATION_MIDDLEWARES = [populateUser, verifyUser, onlyEditPrivileged]
 
 eventsRouter
-  .get('/api/events', AUTHENTICATION_MIDDLEWARES.concat(getAllEvents))
+  .get('/api/events', AUTHENTICATION_MIDDLEWARES.concat(listOrStream))
   .get('/api/events/filter-options', AUTHENTICATION_MIDDLEWARES.concat(getFilterOptions))
   .get('/api/events/count', AUTHENTICATION_MIDDLEWARES.concat(getEventsCount))
   .get('/api/events/overview', AUTHENTICATION_MIDDLEWARES.concat(getEventsOverview))

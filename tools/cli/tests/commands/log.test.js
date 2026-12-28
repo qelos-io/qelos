@@ -68,10 +68,10 @@ describe('log command registration', () => {
     assert.ok(cmd.includes("alias: 'f'"));
   });
 
-  it('controller fetches by id via sdk.events.getEvent and polls every 5s', () => {
+  it('controller fetches by id via sdk.events.getEvent and follows new logs', () => {
     const ctrl = read('controllers', 'log.mjs');
     assert.ok(ctrl.includes('sdk.events.getEvent(id)'));
-    assert.ok(ctrl.includes('setInterval'));
+    assert.ok(ctrl.includes('followEvents('));
     const svc = read('services', 'log', 'events.mjs');
     assert.ok(svc.includes('FOLLOW_INTERVAL_MS = 5000'));
   });
@@ -115,5 +115,47 @@ describe('log services edge cases', () => {
     const { formatEvent } = await import('../../services/log/events.mjs');
     const line = formatEvent({ _id: 'x', created: new Date(0), kind: 'k', source: 's', eventName: 'e' });
     assert.ok(!line.includes(' - '));
+  });
+});
+
+describe('log follow', () => {
+  const at = (ms) => new Date(ms).toISOString();
+  const window = { from: new Date(1000), to: new Date(5000) };
+
+  it('prints what the stream sends, without repeating the listed logs', async () => {
+    const { followEvents } = await import('../../services/log/follow.mjs');
+    let options;
+    let closed = false;
+    const sdk = { events: { subscribe: (given) => ((options = given), { close: () => (closed = true) }) } };
+    const printed = [];
+    const stop = followEvents(sdk, { kind: 'k' }, {
+      ...window, printed: [{ _id: 'listed' }], print: (event) => printed.push(event._id), warn: () => {},
+    });
+    assert.strictEqual(options.kind, 'k');
+    assert.strictEqual(options.lastEventId, '0-0');
+    for (const _id of ['listed', 'new', 'new']) options.onEvent({ _id, created: at(6000) });
+    options.onEvent({ _id: 'too-old', created: at(10) });
+    stop();
+    assert.deepStrictEqual(printed, ['new']);
+    assert.ok(closed);
+  });
+
+  it('polls a server without the stream', async () => {
+    const { followEvents } = await import('../../services/log/follow.mjs');
+    let options;
+    const calls = [];
+    const sdk = eventsSdk([[{ _id: 'polled', created: at(6000) }]], calls);
+    sdk.events.subscribe = (given) => ((options = given), { close: () => {} });
+    const printed = [];
+    const warnings = [];
+    const stop = followEvents(sdk, {}, {
+      ...window, printed: [], print: (event) => printed.push(event._id), warn: (m) => warnings.push(m), pollInterval: 5,
+    });
+    options.onError(new Error('events stream failed with status 406'), true);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    stop();
+    assert.deepStrictEqual(printed, ['polled']);
+    assert.match(warnings[0], /406/);
+    assert.strictEqual(calls[0].from, at(5000));
   });
 });

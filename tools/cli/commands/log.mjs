@@ -20,7 +20,7 @@ export default function logCommand(program) {
           alias: 'f',
           type: 'boolean',
           default: false,
-          description: 'Keep polling every 5 seconds and print only new logs',
+          description: 'Print new logs as they arrive',
         })
         .option('json', { type: 'boolean', default: false, description: 'Print each log as a JSON line' });
     },
