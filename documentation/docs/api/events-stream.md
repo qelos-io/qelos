@@ -29,7 +29,7 @@ plugins:
 
 ## Request
 
-Query parameters, each a comma separated list: `kind`, `eventName`, `source`.
+Query parameters narrow the stream, each a comma separated list: `kind`, `eventName`, `source`, `user`, `workspace`. `search` is refused with `400`, and `period`, `from` and `to` do not apply to events yet to come. You only ever receive events of your own tenant.
 
 ```
 GET /api/events?kind=post,comment
@@ -53,7 +53,7 @@ const stream = sdk.events.subscribe({
 stream.close();
 ```
 
-It reconnects and resumes by itself. It stops on `401`, `403`, `404` and `406`, calling `onError(error, true)`.
+It reconnects and resumes by itself. It stops on `400`, `401`, `403`, `404` and `406`, calling `onError(error, true)`.
 
 ## Relaying to your own users
 

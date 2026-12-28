@@ -2,7 +2,7 @@
 export interface Viewer {
   tenant: string;
   userId: string;
-  filters: Partial<Record<'kind' | 'eventName' | 'source', string[]>>;
+  filters: Partial<Record<'kind' | 'eventName' | 'source' | 'user' | 'workspace', string[]>>;
 }
 
 export interface StreamedEvent {
@@ -18,8 +18,13 @@ export interface StreamedEvent {
   created?: string | Date;
 }
 
+/** where an event may name its workspace, as the list of past events looks for it */
+const workspacesOf = ({ workspace, metadata }: StreamedEvent) =>
+  [workspace, metadata?.workspace, metadata?.workspace?._id, metadata?.workspaceId];
+
 /** Events never cross tenants. Within one, only the filters narrow them. */
-export function isWanted(viewer: Viewer, event: StreamedEvent): boolean {
-  return event.tenant === viewer.tenant
-    && (['kind', 'eventName', 'source'] as const).every(key => !viewer.filters[key] || viewer.filters[key]!.includes(event[key]));
+export function isWanted({ tenant, filters }: Viewer, event: StreamedEvent): boolean {
+  return event.tenant === tenant
+    && (['kind', 'eventName', 'source', 'user'] as const).every(key => !filters[key] || filters[key]!.includes(event[key]!))
+    && (!filters.workspace || workspacesOf(event).some(id => filters.workspace!.includes(id)));
 }

@@ -8,6 +8,8 @@ export interface IEventsStreamFilters {
   kind?: string | string[];
   eventName?: string | string[];
   source?: string | string[];
+  user?: string | string[];
+  workspace?: string | string[];
 }
 
 export interface IEventsStreamOptions extends IEventsStreamFilters {
@@ -27,7 +29,7 @@ export interface IEventsStream {
 const PATH = '/api/events';
 const MAX_DELAY = 30_000;
 /** statuses that will not change by trying again */
-const FATAL = new Set([401, 403, 404, 406]);
+const FATAL = new Set([400, 401, 403, 404, 406]);
 
 /**
  * Reads a server sent events body. `onMessage` gets every message, and `onId` the latest id.

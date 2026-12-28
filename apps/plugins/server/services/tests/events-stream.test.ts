@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHub, Connection } from '../events-stream/hub';
 import { compareIds, Entry, EventsTransport } from '../events-stream/transport';
 import { isWanted, StreamedEvent, Viewer } from '../events-stream/viewer';
+import { createStreamHandler } from '../../controllers/events-stream';
 
 const event = (extra: Partial<StreamedEvent> = {}): StreamedEvent =>
   ({ tenant: 't1', source: 'blueprints', kind: 'post', eventName: 'create', user: 'u1', ...extra });
@@ -98,5 +99,36 @@ describe('hub', () => {
     slow.writableLength = 101;
     await hub.publish(event());
     assert.equal(slow.destroyed, true);
+  });
+});
+
+describe('a stream request', () => {
+  async function request(query: Record<string, string>, tenant = 't1') {
+    const hub = createHub(memoryTransport(), options);
+    await hub.start();
+    const res = connection() as ReturnType<typeof connection> & Record<string, any>;
+    let status = 200;
+    res.writeHead = () => {};
+    res.status = (code: number) => ((status = code), res);
+    res.json = () => res;
+    await createStreamHandler(hub)({ headers: { tenant }, query, user: { _id: 'admin' } }, res);
+    return { hub, res, status: () => status };
+  }
+
+  test('gets only what the query asks for, and only of its tenant', async () => {
+    const { hub, res } = await request({ kind: 'post,like', user: 'u1', workspace: 'w1' });
+    await hub.publish(event({ eventName: 'yes', workspace: 'w1' }));
+    await hub.publish(event({ eventName: 'in-metadata', kind: 'like', metadata: { workspace: { _id: 'w1' } } }));
+    await hub.publish(event({ eventName: 'other-kind', kind: 'x', workspace: 'w1' }));
+    await hub.publish(event({ eventName: 'other-user', user: 'u2', workspace: 'w1' }));
+    await hub.publish(event({ eventName: 'other-workspace', workspace: 'w2' }));
+    await hub.publish(event({ eventName: 'other-tenant', tenant: 't2', workspace: 'w1' }));
+    assert.deepEqual(res.kinds(), ['yes', 'in-metadata']);
+    res.end();
+  });
+
+  test('cannot ask for a text search', async () => {
+    const { status } = await request({ search: 'x' });
+    assert.equal(status(), 400);
   });
 });

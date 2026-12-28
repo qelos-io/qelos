@@ -21,12 +21,19 @@ export function getViewer(req: any): Viewer {
       kind: listOf(req.query.kind),
       eventName: listOf(req.query.eventName),
       source: listOf(req.query.source),
+      user: listOf(req.query.user),
+      workspace: listOf(req.query.workspace),
     },
   };
 }
 
 export function createStreamHandler(hub: Hub) {
   return async function streamEvents(req, res) {
+    // a text search needs the database: better refused than answered with every event
+    if (req.query.search) {
+      res.status(400).json({ message: 'the events stream cannot filter by search' }).end();
+      return;
+    }
     const lastEventId = String(req.headers['last-event-id'] || req.query.lastEventId || '');
 
     try {
