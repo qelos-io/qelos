@@ -34,7 +34,11 @@ async function getUuidV7() {
   return uuidV7Loader;
 }
 
-function getAuditItem(req: Request): IAuditItem {
+export async function createEntityIdentifier(blueprint: IBlueprint) {
+  return blueprint.entityIdentifierMechanism === 'objectid' ? new mongoose.Types.ObjectId() : (await getUuidV7()).uuidv7().toString();
+}
+
+export function getAuditItem(req: Request): IAuditItem {
   return {
     ip: req.ip || 'Unknown',
     userAgent: req.headers['user-agent'] || 'Unknown',
@@ -42,15 +46,13 @@ function getAuditItem(req: Request): IAuditItem {
   }
 }
 
-async function updateAllEntityMetadata(req: Full<RequestWithUser>, blueprint: IBlueprint, entity: IBlueprintEntity) {
+/** Validates and calculates the metadata of an entity from `body`. Relations are left to the caller. */
+export async function applyEntityMetadata(blueprint: IBlueprint, entity: IBlueprintEntity, body: any) {
   // validate the metadata
-  entity.metadata = getValidBlueprintMetadata(buildEntityMetadataInput(entity.metadata, req.body, blueprint), blueprint);
+  entity.metadata = getValidBlueprintMetadata(buildEntityMetadataInput(entity.metadata, body, blueprint), blueprint);
 
   // run the update mapping pre-save
   await updateEntityMapping(blueprint, entity);
-
-  // validate the relations
-  await validateEntityRelations(req.headers.tenant, blueprint, entity, getBlueprint);
 
   entity.indexes = getEntityIndexes(blueprint, entity);
 
@@ -59,12 +61,19 @@ async function updateAllEntityMetadata(req: Full<RequestWithUser>, blueprint: IB
   entity.markModified('metadata');
 }
 
-async function hasReachedLimitations(req: Full<RequestWithUser>, blueprint: IBlueprint, entity: any) {
-  if (!blueprint.limitations?.length) {
-    return false;
-  }
+async function updateAllEntityMetadata(req: Full<RequestWithUser>, blueprint: IBlueprint, entity: IBlueprintEntity) {
+  await applyEntityMetadata(blueprint, entity, req.body);
+  await validateEntityRelations(req.headers.tenant, blueprint, entity, getBlueprint);
+}
 
-  const results = await Promise.all(blueprint.limitations.map(async limit => {
+/**
+ * The counts that have to stay under a maximum for this entity to be created, or `true` when
+ * a limitation forbids creating it at all.
+ */
+export function getApplicableLimits(req: Full<RequestWithUser>, blueprint: IBlueprint, entity: any): true | { query: Record<string, any>, max: number }[] {
+  const applicable: { query: Record<string, any>, max: number }[] = [];
+
+  for (const limit of blueprint.limitations || []) {
     const limitedProps = limit.properties?.reduce((map, prop) => {
       map[`metadata.${prop}`] = entity.metadata[prop];
       return map;
@@ -82,25 +91,34 @@ async function hasReachedLimitations(req: Full<RequestWithUser>, blueprint: IBlu
     if (limit.roles?.length) {
       // check if this rule is meant for users with specific roles
       if (!limit.roles.includes('*') && !req.user?.roles.some(role => limit.roles.includes(role))) {
-        return false; // this means that current user doesn't have the required role for limitation.
+        continue; // this means that current user doesn't have the required role for limitation.
       }
     }
     if (limit.workspaceLabels?.length) {
       const workspace = req.user?.workspace;
       if (!limit.workspaceLabels.includes('*') && !workspace) {
         // specified workspace labels but no workspace is set - deny!
-        return true; // "true" means hasReachedLimitations ? === true
+        return true;
       }
-      // if workspace doesn't have one of the required labels - return false;
+      // if workspace doesn't have one of the required labels, this limit is not meant for it
       if (!limit.workspaceLabels.includes('*') && !limit.workspaceLabels.some(label => workspace.labels.includes(label))) {
-        return false; // "false" means hasReachedLimitations ? === false, because this specific limit is not meant for this kind of workspace
+        continue;
       }
     }
-    const existingEntities = await getEntityModel(blueprint).countDocuments(query).lean().exec();
-    if (existingEntities >= limit.value) {
-      return true;
-    }
-  }))
+    applicable.push({ query, max: limit.value });
+  }
+
+  return applicable;
+}
+
+async function hasReachedLimitations(req: Full<RequestWithUser>, blueprint: IBlueprint, entity: any) {
+  const limits = getApplicableLimits(req, blueprint, entity);
+  if (limits === true) {
+    return true;
+  }
+  const results = await Promise.all(limits.map(async ({ query, max }) =>
+    await getEntityModel(blueprint).countDocuments(query).lean().exec() >= max
+  ));
   return results.includes(true);
 }
 
@@ -116,7 +134,7 @@ function getSortQuery(req: Request) {
   return req.query.$sort;
 }
 
-function flattenMetadata(entity: any = {}) {
+export function flattenMetadata(entity: any = {}) {
   Object.entries(entity.metadata || {}).forEach(([key, value]) => {
     entity[key] = value;
   });
@@ -127,7 +145,7 @@ function flattenMetadata(entity: any = {}) {
 // `Accept-Version: v1` always receive the flat shape — v1 locks in the new
 // default so consumers that pin a version cannot be silently downgraded by a
 // stray `$flat=false`.
-function shouldFlattenResponse(req: Request): boolean {
+export function shouldFlattenResponse(req: Request): boolean {
   if (requestsApiV1(req)) {
     return true;
   }
@@ -163,13 +181,32 @@ const WRAPPED_DEPRECATION_LINK = '<https://docs.qelos.io/api/blueprint-entities#
 // release after the flat default ships. Surface that to the caller via the
 // standard Deprecation/Link headers so HTTP clients can flag it, and log it
 // server-side so we can monitor remaining wrapped traffic before removal.
-function markWrappedResponseDeprecated(req: Request, res: Response) {
+export function markWrappedResponseDeprecated(req: Request, res: Response) {
   res.setHeader('Deprecation', 'true');
   res.setHeader('Link', WRAPPED_DEPRECATION_LINK);
   logger.log('blueprint-entity wrapped response is deprecated', {
     path: req.originalUrl,
     blueprint: (req as any).blueprint?.identifier,
   });
+}
+
+const EVENT_VERBS = { create: 'created', update: 'updated', delete: 'deleted' };
+
+export function emitEntityEvent(blueprint: IBlueprint, eventName: keyof typeof EVENT_VERBS, entity: any, metadata?: Record<string, unknown>) {
+  return emitPlatformEvent({
+    tenant: entity.tenant,
+    user: entity.user?.toString(),
+    source: 'blueprints',
+    kind: blueprint.identifier,
+    eventName,
+    description: `${blueprint.name} ${EVENT_VERBS[eventName]}`,
+    metadata: {
+      workspace: entity.workspace?.toString(),
+      entity: entity.identifier,
+      blueprint: blueprint.identifier,
+      ...metadata,
+    },
+  }).catch(logger.error);
 }
 
 export async function getAllBlueprintEntities(req, res) {
@@ -496,7 +533,7 @@ export async function createBlueprintEntity(req, res) {
     const entity = new (getEntityModel(blueprint))({
       tenant: req.headers.tenant,
       blueprint: blueprint.identifier,
-      identifier: blueprint.entityIdentifierMechanism === 'objectid' ? new mongoose.Types.ObjectId() : (await getUuidV7()).uuidv7().toString(),
+      identifier: await createEntityIdentifier(blueprint),
       user,
       workspace,
       metadata: {},
@@ -513,19 +550,7 @@ export async function createBlueprintEntity(req, res) {
 
     await entity.save();
     if (blueprint.dispatchers?.create) {
-      emitPlatformEvent({
-        tenant: entity.tenant,
-        user: entity.user?.toString(),
-        source: 'blueprints',
-        kind: blueprint.identifier,
-        eventName: 'create',
-        description: `${blueprint.name} created`,
-        metadata: {
-          workspace: entity.workspace?.toString(),
-          entity: entity.identifier,
-          blueprint: blueprint.identifier,
-        },
-      }).catch(logger.error);
+      emitEntityEvent(blueprint, 'create', entity);
     }
 
     const { auditInfo, _id, ...response } = entity.toObject();
@@ -603,20 +628,7 @@ export async function updateBlueprintEntity(req, res) {
     await entity.save();
 
     if (blueprint.dispatchers?.update) {
-      emitPlatformEvent({
-        tenant: entity.tenant,
-        user: entity.user?.toString(),
-        source: 'blueprints',
-        kind: blueprint.identifier,
-        eventName: 'update',
-        description: `${blueprint.name} updated`,
-        metadata: {
-          workspace: entity.workspace?.toString(),
-          entity: entity.identifier,
-          blueprint: blueprint.identifier,
-          modifiedFields,
-        },
-      }).catch(logger.error);
+      emitEntityEvent(blueprint, 'update', entity, { modifiedFields });
     }
 
     const { auditInfo, _id, ...response } = entity.toObject();
@@ -671,19 +683,7 @@ export async function removeBlueprintEntity(req, res) {
     await getEntityModel(blueprint).deleteOne(query).exec();
 
     if (blueprint.dispatchers?.delete) {
-      emitPlatformEvent({
-        tenant: entity.tenant,
-        user: entity.user?.toString(),
-        source: 'blueprints',
-        kind: blueprint.identifier,
-        eventName: 'delete',
-        description: `${blueprint.name} deleted`,
-        metadata: {
-          workspace: entity.workspace?.toString(),
-          entity: entity.identifier,
-          blueprint: blueprint.identifier,
-        },
-      }).catch(logger.error);
+      emitEntityEvent(blueprint, 'delete', entity);
     }
 
     const { auditInfo, _id, ...response } = entity;

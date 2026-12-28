@@ -9,11 +9,24 @@ import {
   removeAllBlueprintEntities,
   updateBlueprintEntity
 } from '../controllers/entities';
+import {
+  allowBulk,
+  createBlueprintEntities,
+  removeBlueprintEntities,
+  updateBlueprintEntities,
+} from '../controllers/entities-bulk';
+import { CRUDOperation } from '@qelos/global-types';
 
 const entitiesRouter = getRouter();
 
 const AUTHENTICATION_MIDDLEWARES = [populateUser, checkAllPrivileges, getBlueprintByIdentifierMiddleware]
 const AUTHENTICATION_MIDDLEWARES_FOR_ADMIN = [populateUser, verifyUser, onlyEditPrivileged]
+
+// registered first: `bulk` would otherwise be taken for an entity identifier
+entitiesRouter
+  .post('/api/blueprints/:blueprintIdentifier/entities/bulk', AUTHENTICATION_MIDDLEWARES.concat(allowBulk(CRUDOperation.CREATE), createBlueprintEntities) as any[])
+  .put('/api/blueprints/:blueprintIdentifier/entities/bulk', AUTHENTICATION_MIDDLEWARES.concat(allowBulk(CRUDOperation.UPDATE), updateBlueprintEntities) as any[])
+  .delete('/api/blueprints/:blueprintIdentifier/entities/bulk', AUTHENTICATION_MIDDLEWARES.concat(allowBulk(CRUDOperation.DELETE), removeBlueprintEntities) as any[])
 
 entitiesRouter
   .get('/api/blueprints/:blueprintIdentifier/entities/:entityIdentifier', AUTHENTICATION_MIDDLEWARES.concat(getSingleBlueprintEntity) as any[])

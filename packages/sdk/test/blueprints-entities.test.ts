@@ -47,3 +47,27 @@ test('QlBlueprintEntitiesQuery pagination', async (t) => {
     assert.equal(q.$page, 2);
   });
 });
+
+test('bulk methods call the bulk endpoint', async () => {
+  const calls: any[] = [];
+  const entities = new QlBlueprintEntities(
+    {
+      appUrl: 'http://localhost:3000',
+      fetch: async (url: any, init: any) => {
+        calls.push([init.method, String(url).split('?')[0], JSON.parse(init.body)]);
+        return new Response('{}', { headers: { 'content-type': 'application/json' } });
+      },
+    } as any,
+    'products'
+  );
+  await entities.createMany([{ title: 'a' } as any]);
+  await entities.updateMany([{ identifier: '1' }]);
+  await entities.removeMany(['1']);
+
+  const url = 'http://localhost:3000/api/blueprints/products/entities/bulk';
+  assert.deepEqual(calls, [
+    ['post', url, { items: [{ title: 'a' }] }],
+    ['put', url, { items: [{ identifier: '1' }] }],
+    ['delete', url, { identifiers: ['1'] }],
+  ]);
+});

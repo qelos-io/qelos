@@ -183,7 +183,7 @@ export async function patchBlueprint(req, res) {
     return;
   }
 
-  const { tenant, identifier, created, permissions, storage, ...permittedData } = req.body as Partial<IBlueprint>;
+  const { tenant, identifier, created, permissions, bulk, storage, ...permittedData } = req.body as Partial<IBlueprint>;
 
   const relations = [
     ...blueprint.relations,
