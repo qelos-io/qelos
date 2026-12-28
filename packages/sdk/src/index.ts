@@ -35,6 +35,7 @@ export type {
 
 export type { BlueprintEntitiesRegistry } from './blueprints.js';
 export type { IEventsStream, IEventsStreamFilters, IEventsStreamOptions, IQelosEvent } from './events-stream.js';
+export type { IBulkItemResult, IBulkResult } from './blueprints-entities.js';
 
 export {
   parseSocialCallbackRefreshToken,

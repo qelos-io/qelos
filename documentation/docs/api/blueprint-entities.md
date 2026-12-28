@@ -216,3 +216,57 @@ DELETE /api/blueprints/{blueprintKey}/entities/{identifier}
 Returns `200 OK` on success.
 
 > **SDK:** [`sdk.blueprints.entitiesOf(blueprintKey).remove(identifier)`](/sdk/blueprints_operations#removing-an-entity)
+
+## Bulk Operations
+
+Create, update or delete many entities in one request. Bulk is **off by default**: the blueprint has to turn on each operation and list who may use it.
+
+```json
+{
+  "identifier": "post",
+  "bulk": {
+    "create": true,
+    "update": true,
+    "delete": false,
+    "roles": ["editor"]
+  }
+}
+```
+
+- `roles`: user roles allowed to use the bulk endpoint. `*` allows any logged in user. Admins are always allowed for an operation that is on.
+- Guests cannot use bulk.
+- The role only opens the endpoint. The blueprint's `permissions` still decide which entities the user may create, update or delete.
+- `bulk` is changed with `PUT /api/blueprints/{identifier}`. A `PATCH` ignores it, as it does `permissions`.
+
+| Method | Path | Body |
+|--------|------|------|
+| `POST` | `/api/blueprints/{blueprintIdentifier}/entities/bulk` | `{ "items": [{ "title": "A" }] }` |
+| `PUT` | `/api/blueprints/{blueprintIdentifier}/entities/bulk` | `{ "items": [{ "identifier": "...", "title": "B" }] }` |
+| `DELETE` | `/api/blueprints/{blueprintIdentifier}/entities/bulk` | `{ "identifiers": ["..."] }` |
+
+A request holds up to 1000 items (`BULK_MAX_ITEMS` on the no-code service).
+
+### Response
+
+Bulk is **not atomic**. The response is `200` even when items fail, so check `failed`.
+
+```json
+{
+  "succeeded": 1,
+  "failed": 1,
+  "results": [
+    { "index": 0, "status": 200, "identifier": "...", "entity": { "title": "A" } },
+    { "index": 1, "status": 406, "message": "Property title must be a string" }
+  ]
+}
+```
+
+Each item gets the same validation, relation checks, limitations and update mappings as a single request. Items of one request count against `limitations` together. When the blueprint has `dispatchers` on, one event is sent per saved item.
+
+With the SDK:
+
+```typescript
+await sdk.entities('post').createMany([{ title: 'A' }, { title: 'B' }]);
+await sdk.entities('post').updateMany([{ identifier, title: 'C' }]);
+await sdk.entities('post').removeMany([identifier]);
+```

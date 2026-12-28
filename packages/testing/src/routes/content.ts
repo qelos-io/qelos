@@ -194,7 +194,7 @@ export function contentRoutes({ resolveActor }: { resolveActor: ActorResolver })
     // the properties given replace the current ones
     change('PUT', (_found, data) => ({ ...data, ...(data.properties ? { properties: validProperties(data.properties) } : {}) }));
     // properties, relations (by key) and the update mapping are added to the current ones; permissions stay
-    change('PATCH', (found, { permissions: _, ...data }) => ({
+    change('PATCH', (found, { permissions: _, bulk: _bulk, ...data }) => ({
       ...data,
       properties: { ...found.properties, ...validProperties(data.properties) },
       updateMapping: { ...found.updateMapping, ...data.updateMapping },

@@ -165,12 +165,16 @@ describe('the mock follows the blueprint controllers', () => {
     await patch('note', { updateMapping: {}, properties: indexed(2) });
     await patch('note', { properties: indexed(6) });
 
+    const bulk = { create: true, roles: ['editor'] };
+    await create({ identifier: 'bulky', name: 'Bulky', bulk });
+    await patch('bulky', { bulk: { delete: true, roles: ['*'] } });
+
     entities.add('note');
     qelos.state.entities.insert('note', { metadata: {} });
     await remove('note');
     await remove('order');
     await remove('order');
     // both sides agreeing says little if the service only refused
-    assert.equal(statuses.filter((status) => status === 200).length, 11, statuses.join(' '));
+    assert.equal(statuses.filter((status) => status === 200).length, 13, statuses.join(' '));
   });
 });

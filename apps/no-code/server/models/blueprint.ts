@@ -102,6 +102,16 @@ const BlueprintSchema = new mongoose.Schema<IBlueprint>({
       default: () => false
     },
   },
+  // absent unless a blueprint asks for it
+  bulk: {
+    type: new mongoose.Schema({
+      create: Boolean,
+      update: Boolean,
+      delete: Boolean,
+      roles: [String],
+    }, { _id: false }),
+    default: undefined,
+  },
   created: {
     type: Date,
     default: Date.now,

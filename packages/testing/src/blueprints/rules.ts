@@ -8,7 +8,7 @@ import { generateId } from '../state/ids.js';
 type Values = Record<string, any>;
 
 /** the fields of a blueprint a request may set; anything else is dropped */
-export const BLUEPRINT_FIELDS = ['identifier', 'name', 'description', 'entityIdentifierMechanism', 'limitations', 'permissions', 'permissionScope', 'properties', 'relations', 'updateMapping', 'dispatchers'];
+export const BLUEPRINT_FIELDS = ['identifier', 'name', 'description', 'entityIdentifierMechanism', 'limitations', 'permissions', 'permissionScope', 'properties', 'relations', 'updateMapping', 'dispatchers', 'bulk'];
 
 const SCOPES = ['user', 'workspace', 'tenant'];
 const OPERATIONS = ['create', 'read', 'update', 'delete'];
@@ -73,6 +73,17 @@ const list = (value: unknown, read: (item: Values) => Values) =>
     ? []
     : ([] as unknown[]).concat(value).map((item) => (isObject(item) ? { ...read(item), _id: item._id ?? generateId() } : refuse()));
 
+/** who may write entities in bulk; stored only for a blueprint that says so */
+const bulkSettings = (value: unknown): Values => {
+  if (!isObject(value)) return refuse();
+  return {
+    ...optional(value, 'create', boolean),
+    ...optional(value, 'update', boolean),
+    ...optional(value, 'delete', boolean),
+    roles: strings(value.roles),
+  };
+};
+
 function document(fields: Values): Values {
   const { updateMapping, properties, dispatchers = {} } = fields;
   return {
@@ -98,6 +109,7 @@ function document(fields: Values): Values {
     })),
     relations: list(fields.relations, (r) => ({ ...optional(r, 'key', text), ...optional(r, 'target', text) })),
     properties: properties ?? {},
+    ...optional(fields, 'bulk', bulkSettings),
     // an empty mapping is not stored
     ...(isObject(updateMapping) && Object.keys(updateMapping).length ? { updateMapping } : {}),
     dispatchers: Object.fromEntries(
