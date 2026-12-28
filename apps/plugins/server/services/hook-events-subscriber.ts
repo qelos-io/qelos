@@ -98,16 +98,26 @@ function executeIntegrationsOperations(platformEvent: IEvent, awaitedIntegration
   })).catch((err) => logger.error('failed to execute integration', err));
 }
 
-hookEvents.on('hook', async (platformEvent: IEvent) => {
-  const [awaitedPlugins, awaitedIntegrations] = await Promise.all([
+const distinct = (events: IEvent[], key: 'source' | 'kind' | 'eventName') => Array.from(new Set(events.map(event => event[key])));
+
+/** Whether any of the three values of an event is named: what the database is asked to match. */
+const mentions = (entry: Partial<Record<'source' | 'kind' | 'eventName', string>> | undefined, event: IEvent) =>
+  !!entry && (entry.source === event.source || entry.kind === event.kind || entry.eventName === event.eventName);
+
+async function dispatchTenantEvents(tenant: string, events: IEvent[]) {
+  const sources = distinct(events, 'source');
+  const kinds = distinct(events, 'kind');
+  const eventNames = distinct(events, 'eventName');
+
+  const [plugins, integrations] = await Promise.all([
     Plugin.find({
       $and: [
-        { tenant: platformEvent.tenant },
+        { tenant },
         {
           $or: [
-            { 'subscribedEvents.source': platformEvent.source },
-            { 'subscribedEvents.kind': platformEvent.kind },
-            { 'subscribedEvents.eventName': platformEvent.eventName },
+            { 'subscribedEvents.source': { $in: sources } },
+            { 'subscribedEvents.kind': { $in: kinds } },
+            { 'subscribedEvents.eventName': { $in: eventNames } },
           ]
         }
       ]
@@ -116,26 +126,48 @@ hookEvents.on('hook', async (platformEvent: IEvent) => {
       active: true,
       $and: [
         {
-          tenant: platformEvent.tenant,
+          tenant,
           'kind.0': IntegrationSourceKind.Qelos,
           'trigger.operation': 'webhook',
         },
         {
           $or: [
-            { 'trigger.details.source': platformEvent.source },
-            { 'trigger.details.kind': platformEvent.kind },
-            { 'trigger.details.eventName': platformEvent.eventName },
+            { 'trigger.details.source': { $in: sources } },
+            { 'trigger.details.kind': { $in: kinds } },
+            { 'trigger.details.eventName': { $in: eventNames } },
           ]
         }
       ]
     }).populate('trigger.source').lean()
-  ])
+  ]);
 
-  if (awaitedPlugins.length) {
-    executePluginsSubscribedWebhooks(platformEvent, awaitedPlugins);
-  }
+  for (const event of events) {
+    const awaitedPlugins = plugins.filter(plugin => plugin.subscribedEvents.some(subscribed => mentions(subscribed, event)));
+    const awaitedIntegrations = integrations.filter(integration => mentions((integration as any).trigger.details, event));
 
-  if (awaitedIntegrations.length) {
-    executeIntegrationsOperations(platformEvent, awaitedIntegrations);
+    if (awaitedPlugins.length) {
+      executePluginsSubscribedWebhooks(event, awaitedPlugins as IPlugin[]);
+    }
+    if (awaitedIntegrations.length) {
+      executeIntegrationsOperations(event, awaitedIntegrations as unknown as IIntegration[]);
+    }
   }
+}
+
+let pending: IEvent[] = [];
+
+function flush() {
+  const byTenant = new Map<string, IEvent[]>();
+  for (const event of pending) {
+    byTenant.set(event.tenant, [...(byTenant.get(event.tenant) || []), event]);
+  }
+  pending = [];
+  for (const [tenant, events] of byTenant) {
+    dispatchTenantEvents(tenant, events).catch(err => logger.error('failed to dispatch events', err));
+  }
+}
+
+hookEvents.on('hook', (platformEvent: IEvent) => {
+  if (!pending.length) queueMicrotask(flush);
+  pending.push(platformEvent);
 });

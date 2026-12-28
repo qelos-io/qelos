@@ -207,6 +207,7 @@ export default defineConfig({
           { text: 'Blocks', link: '/api/blocks' },
           { text: 'Scripts & Components', link: '/api/scripts' },
           { text: 'Configurations', link: '/api/configurations' },
+          { text: 'Events Ingestion', link: '/api/events-ingestion' },
           { text: 'Webhooks / Lambdas', link: '/api/webhooks' },
           { text: 'Payments', link: '/api/payments' },
           {

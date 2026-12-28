@@ -1,0 +1,51 @@
+{{- /*
+A queue inside the cluster, apart from the cache: the cache evicts keys when it is full, and a queue must not.
+Use it with QUEUE_PROVIDER=valkey and QUEUE_URL=redis://queue-service:6379.
+*/ -}}
+{{- if ((.Values.queue).internal).enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: queue
+  labels:
+    app: queue
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: queue
+  template:
+    metadata:
+      labels:
+        app: queue
+    spec:
+      containers:
+        - name: valkey
+          image: {{ .Values.queue.internal.image | default "valkey/valkey:8-alpine" }}
+          ports:
+            - containerPort: 6379
+          args:
+            - --maxmemory
+            - {{ .Values.queue.internal.maxMemory | default "256mb" | quote }}
+            - --maxmemory-policy
+            - noeviction
+          {{- with .Values.queue.internal.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: queue-service
+spec:
+  ports:
+    - port: 6379
+      targetPort: 6379
+      protocol: TCP
+      name: redis
+  selector:
+    app: queue
+{{- end }}
