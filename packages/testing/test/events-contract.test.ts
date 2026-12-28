@@ -115,27 +115,25 @@ describe('the mock follows the events service', () => {
     // the service logs each event it refuses; that is expected here
     mock.method(await load(`${server}/services/logger`), 'log', () => {});
     const full = { source: 'app', kind: 'k', eventName: 'e', description: 'd', user: 'u', workspace: 'w', metadata: { a: 1 }, extra: true };
-    const bodies = [full, { ...full, source: undefined }, { ...full, kind: undefined }, { ...full, eventName: '' }, { ...full, source: 'plugin:x' }];
+    const one = [full, { ...full, source: undefined }, { ...full, kind: undefined }, { ...full, eventName: '' }, { ...full, source: 'plugin:x' }];
+    const bodies: object[] = [...one, one, [], Array(501).fill(full)];
     for (const role of ['admin', 'plugin']) {
       for (const body of bodies) {
-        let stored: Record<string, unknown> | undefined;
-        // the model validates as the database would; nothing is written
-        const save = mock.method(PlatformEvent.prototype, 'save', async function (this: any) {
-          const invalid = this.validateSync();
-          if (invalid) throw invalid;
-          stored = JSON.parse(JSON.stringify(this.toObject()));
+        const stored: Record<string, unknown>[] = [];
+        // the events are validated before they are written; nothing is written here
+        const insert = mock.method(PlatformEvent, 'insertMany', async (docs: any[]) => {
+          stored.push(...docs.map((doc) => JSON.parse(JSON.stringify(doc.toObject()))));
         });
-        await createEvent({ headers: { tenant: '0' }, user: { roles: [role] }, body: { ...body } }, { status: () => ({ end: () => {} }) });
-        save.mock.restore();
+        let status = 200;
+        const res: any = { status: (code: number) => ((status = code), res), json: () => res, end: () => {} };
+        await createEvent({ headers: { tenant: '0' }, user: { roles: [role] }, body: structuredClone(body) }, res);
+        insert.mock.restore();
         const qelos = mockWith([]);
-        await qelos.fetch('/api/events', { method: 'POST', headers: { [PERSONA_HEADER]: `${role}@x.com` }, body: JSON.stringify(body) });
-        const [mine] = qelos.state.events.list();
-        const comparable = (event?: Record<string, unknown>) => {
-          if (!event) return undefined;
-          const { _id, created, tenant, ...rest } = event;
-          return rest;
-        };
-        assert.deepEqual(comparable(mine), comparable(stored), `${role} ${JSON.stringify(body)}`);
+        const answer = await qelos.fetch('/api/events', { method: 'POST', headers: { [PERSONA_HEADER]: `${role}@x.com` }, body: JSON.stringify(body) });
+        const comparable = ({ _id, created, tenant, ...rest }: Record<string, unknown>) => rest;
+        const label = `${role} ${JSON.stringify(body).slice(0, 200)}`;
+        assert.equal(answer.status, status, label);
+        assert.deepEqual(qelos.state.events.list().map(comparable), stored.map(comparable), label);
       }
     }
   });
