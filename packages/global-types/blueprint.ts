@@ -58,6 +58,15 @@ export interface IBlueprintLimitation {
   value: number;
 }
 
+/** Opt-in for `/api/blueprints/:identifier/entities/bulk`. Admins are always allowed once an operation is on. */
+export interface IBlueprintBulk {
+  create?: boolean;
+  update?: boolean;
+  delete?: boolean;
+  /** user roles allowed to use the bulk endpoint, `*` for any logged in user */
+  roles?: string[];
+}
+
 export interface IBlueprint {
   tenant: string;
   identifier: string;
@@ -70,6 +79,7 @@ export interface IBlueprint {
   updateMapping: Record<string, string>;
   relations: { key: string, target: string }[];
   limitations?: Array<IBlueprintLimitation>;
+  bulk?: IBlueprintBulk;
   /** physical collection holding this blueprint's entities; assigned once, see no-code `entity-storage.service` */
   storage?: {
     collection?: string;

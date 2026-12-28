@@ -34,6 +34,7 @@ export type {
 } from './authentication.js';
 
 export type { BlueprintEntitiesRegistry } from './blueprints.js';
+export type { IBulkItemResult, IBulkResult } from './blueprints-entities.js';
 
 export {
   parseSocialCallbackRefreshToken,
