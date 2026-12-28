@@ -1,5 +1,5 @@
 import {QelosSDKOptions} from '../types.js';
-import BaseSDK from '../base-sdk.js';
+import QlEventsStream from '../events-stream.js';
 
 export interface IQelosEvent {
   _id?: string;
@@ -27,7 +27,7 @@ export interface IQelosEventsPage {
   totalPages: number;
 }
 
-export default class QlEvents extends BaseSDK {
+export default class QlEvents extends QlEventsStream {
   private relativePath = '/api/events';
 
   constructor(options: QelosSDKOptions) {

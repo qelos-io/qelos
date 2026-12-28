@@ -16,6 +16,17 @@ eventsRouter
 
 eventsRouter.post('/internal-api/events', getBodyParser(), createEvent);
 
-eventsRouter.get('/api/events/:eventId', AUTHENTICATION_MIDDLEWARES.concat(getEvent));
+const isStreamOn = process.env.EVENTS_STREAM === 'true';
+
+/** Registered before `/:eventId`, which would otherwise take `stream` for an id. */
+export async function loadEventsStreamRoute() {
+  // without the setting, the code of the stream is not even loaded
+  const stream = isStreamOn
+    ? await (await import('../services/events-stream')).loadEventsStream()
+    : (_req, res) => res.status(404).json({ message: 'the events stream is not enabled' }).end();
+
+  eventsRouter.get('/api/events/stream', isStreamOn ? [populateUser, verifyUser, stream] as any[] : [stream]);
+  eventsRouter.get('/api/events/:eventId', AUTHENTICATION_MIDDLEWARES.concat(getEvent));
+}
 
 export default eventsRouter;
