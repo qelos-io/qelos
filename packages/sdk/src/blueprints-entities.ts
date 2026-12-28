@@ -22,6 +22,23 @@ function withFlatDefault<Q extends Record<string, any> | undefined>(query?: Q): 
   return { ...(query || {}), $flat: true };
 }
 
+export interface IBulkItemResult<E = any> {
+  /** position of the item in the request */
+  index: number;
+  status: number;
+  identifier?: string;
+  /** the saved entity, for created and updated items */
+  entity?: E;
+  /** why the item failed */
+  message?: string;
+}
+
+export interface IBulkResult<E = any> {
+  succeeded: number;
+  failed: number;
+  results: IBulkItemResult<E>[];
+}
+
 export type BlueprintEntityFilters = Record<string, any>;
 
 export class QlBlueprintEntitiesQuery<T = any> {
@@ -117,6 +134,32 @@ export default class QlBlueprintEntities<T = any> extends BaseSDK {
       body: JSON.stringify(entity),
       ...(extra || {}),
     })
+  }
+
+  /** The blueprint has to enable bulk for your role. Items succeed or fail on their own: check `failed`. */
+  createMany(items: Partial<T & IBaseBlueprintEntity>[], extra?: RequestExtra) {
+    return this.bulk('post', { items }, extra);
+  }
+
+  /** Each item is the changes of one entity, with its `identifier`. */
+  updateMany(items: (Partial<T & IBaseBlueprintEntity> & { identifier: string })[], extra?: RequestExtra) {
+    return this.bulk('put', { items }, extra);
+  }
+
+  removeMany(identifiers: string[], extra?: RequestExtra) {
+    return this.bulk('delete', { identifiers }, extra);
+  }
+
+  private bulk(method: 'post' | 'put' | 'delete', payload: object, extra?: RequestExtra) {
+    return this.callJsonApi<IBulkResult<IBaseBlueprintEntity & T>>(
+      `${this.relativePath}/${this.blueprintKey}/entities/bulk${this.getQueryParams(withFlatDefault(extra?.query))}`,
+      {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        ...(extra || {}),
+      }
+    )
   }
 
   query(): QlBlueprintEntitiesQuery<T> {

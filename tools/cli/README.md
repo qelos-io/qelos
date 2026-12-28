@@ -306,7 +306,7 @@ Print platform event logs, optionally following new ones, or fetch one log by id
 
 ```bash
 qelos log --kind ai --source openai --event-name completion --time 2h
-qelos log -f                    # follow: poll every 5s, print only new logs
+qelos log -f                    # follow: print new logs as they arrive
 qelos log <id>                  # one log with its full metadata
 ```
 

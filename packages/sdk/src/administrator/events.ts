@@ -1,5 +1,5 @@
 import {QelosSDKOptions} from '../types.js';
-import BaseSDK from '../base-sdk.js';
+import QlEventsStream from '../events-stream.js';
 
 export interface IQelosEvent {
   _id?: string;
@@ -35,7 +35,7 @@ export interface IEventsDispatcherOptions {
   onError?: (error: Error, events: Partial<IQelosEvent>[]) => void;
 }
 
-export default class QlEvents extends BaseSDK {
+export default class QlEvents extends QlEventsStream {
   private relativePath = '/api/events';
 
   constructor(options: QelosSDKOptions) {
