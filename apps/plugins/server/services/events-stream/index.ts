@@ -13,12 +13,14 @@ export async function loadEventsStream() {
   if (!url) {
     throw new Error('EVENTS_STREAM needs EVENTS_STREAM_REDIS_URL, REDIS_URL or REDIS_HOST');
   }
-  const transport = await createRedisTransport(url.includes('://') ? url : `redis://${url}`, settings.key, settings.history);
+  const transport = await createRedisTransport(url.includes('://') ? url : `redis://${url}`, settings.key, settings.history, settings.historyTtl);
   const hub = createHub(transport, settings);
   await hub.start();
 
   // every saved event passes here, whichever service sent it
   hookEvents.on('hook', (event) => {
+    // nothing is written for a tenant nobody listens to
+    if (!hub.wants(event.tenant)) return;
     hub.publish(event.toObject()).catch(err => logger.error('failed to publish an event to the stream', err.message));
   });
 
