@@ -12,7 +12,8 @@ export function getStreamSettings(env: NodeJS.ProcessEnv = process.env) {
     maxAge: number('EVENTS_STREAM_MAX_AGE', 15 * 60_000),
     maxConnectionsPerUser: number('EVENTS_STREAM_MAX_CONNECTIONS', 100),
     maxBuffered: 1024 * 1024,
-    /** how many recent events are kept for clients that reconnect */
+    /** recent events are kept only to cover a reconnect: this long, and at most this many */
+    historyTtl: number('EVENTS_STREAM_HISTORY_TTL', 60_000),
     history: number('EVENTS_STREAM_HISTORY', 10_000),
     key: env.EVENTS_STREAM_KEY || 'qelos:events-stream',
   };

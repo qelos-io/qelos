@@ -16,7 +16,8 @@ Set these on the **plugins** service (in Helm: `plugins.environment`):
 |---|---|---|
 | `EVENTS_STREAM` | on with a Redis | `false` turns the stream off |
 | `EVENTS_STREAM_REDIS_URL` | the app's Redis | Redis 6.2+, Valkey or Upstash Redis |
-| `EVENTS_STREAM_HISTORY` | `10000` | recent events kept for reconnecting clients, across all tenants |
+| `EVENTS_STREAM_HISTORY_TTL` | `60000` | milliseconds an event is kept, only to cover a reconnect |
+| `EVENTS_STREAM_HISTORY` | `10000` | most events kept at once, across all tenants |
 | `EVENTS_STREAM_MAX_CONNECTIONS` | `100` | open streams per user, on each replica. Instances sharing an API token count as one user |
 | `EVENTS_STREAM_MAX_AGE` | `900000` | milliseconds before a connection is closed, so the client authenticates again |
 | `EVENTS_STREAM_HEARTBEAT` | `25000` | milliseconds between keep-alive comments |
@@ -37,7 +38,7 @@ Accept: text/event-stream
 Last-Event-ID: 1798434356056-0
 ```
 
-Each message's `data` is the event as JSON. `Last-Event-ID` (or `?lastEventId=`) replays what was missed. When part of it is no longer kept, an `event: gap` message is sent first: reload the data you show.
+Each message's `data` is the event as JSON. The stream is for live events: nothing is kept for a tenant nobody listens to. `Last-Event-ID` (or `?lastEventId=`) replays what was missed during a short disconnection. When some of it may no longer be kept, an `event: gap` message is sent first: reload the data you show.
 
 ## SDK
 

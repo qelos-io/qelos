@@ -1,7 +1,7 @@
 import { FOLLOW_INTERVAL_MS, fetchEvents } from './events.mjs';
 
 /** how far before the last listing the stream replays from, to cover clocks that differ */
-const REPLAY_MARGIN_MS = 60 * 1000;
+const REPLAY_MARGIN_MS = 30 * 1000;
 /** ids remembered to print nothing twice */
 const MAX_SEEN = 20000;
 
