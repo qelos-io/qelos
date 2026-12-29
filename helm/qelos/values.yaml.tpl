@@ -43,6 +43,7 @@ mongodb:
       cpu: "500m"
 
 redis:
+  # Redis uses up to 75% of the memory limit below; set maxMemory (e.g. 512mb) to choose another size
   resources:
     requests:
       cpu: 20m

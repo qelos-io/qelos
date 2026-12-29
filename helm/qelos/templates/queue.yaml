@@ -28,7 +28,7 @@ spec:
             - containerPort: 6379
           args:
             - --maxmemory
-            - {{ .Values.queue.internal.maxMemory | default "256mb" | quote }}
+            - {{ include "qelos.maxmemory" (dict "settings" .Values.queue.internal "fallback" "256mb") | quote }}
             - --maxmemory-policy
             - noeviction
           {{- with .Values.queue.internal.resources }}
