@@ -1,5 +1,6 @@
 import PlatformEvent from '../models/event';
-import {emitPlatformEvent} from '../services/hook-events';
+import { buildEvents } from '../services/events-ingest/build';
+import { ingestEvents } from '../services/events-ingest/ingest';
 import logger from '../services/logger';
 import { cacheManager } from '../services/cache-manager';
 import { buildBucketBoundaries, clampBuckets, mapBuckets, ERROR_EVENT_PATTERN } from '../services/events-overview';
@@ -125,22 +126,22 @@ export async function getEvent(req, res) {
   res.json(event).end();
 }
 
+const MAX_EVENTS_PER_REQUEST = 500;
+
+/** Takes one event or an array of them, and answers before they are stored. */
 export async function createEvent(req, res) {
+  const items = [req.body].flat();
+  if (items.length > MAX_EVENTS_PER_REQUEST) {
+    res.status(400).json({ message: `a request holds up to ${MAX_EVENTS_PER_REQUEST} events` }).end();
+    return;
+  }
   res.status(200).end();
 
   try {
-    const event = new PlatformEvent(req.body);
-    if (req.user && req.user.roles.includes('plugin') && !event.source.startsWith('plugin:')) {
-      event.source = 'plugin:' + event.source;
-    }
-    event.tenant = req.headers.tenant;
-    await event.save();
-    emitPlatformEvent(event);
+    await ingestEvents(buildEvents(items, req.headers.tenant, !!req.user?.roles.includes('plugin')));
   } catch (err) {
     logger.log('something is wrong', err)
-    //
   }
-
 }
 
 export async function getEventsCount(req, res) {

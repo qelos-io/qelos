@@ -16,5 +16,9 @@ config({
 
 loadRoutes().then(async () => {
   await import('./server/services/hook-events-subscriber');
+  // without a queue, its code is not even loaded
+  if (process.env.QUEUE_PROVIDER) {
+    await (await import('./server/services/events-ingest/queue')).startEventsQueue();
+  }
   return start('Plugins Service', process.env.PORT || 9006, process.env.IP || '127.0.0.1')
 })

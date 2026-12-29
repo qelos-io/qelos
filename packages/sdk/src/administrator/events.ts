@@ -27,6 +27,14 @@ export interface IQelosEventsPage {
   totalPages: number;
 }
 
+export interface IEventsDispatcherOptions {
+  /** milliseconds an event waits for others to share its request */
+  flushInterval?: number;
+  /** events per request */
+  maxBatch?: number;
+  onError?: (error: Error, events: Partial<IQelosEvent>[]) => void;
+}
+
 export default class QlEvents extends QlEventsStream {
   private relativePath = '/api/events';
 
@@ -65,5 +73,48 @@ export default class QlEvents extends QlEventsStream {
         body: JSON.stringify(payload)
       }
     )
+  }
+
+  /**
+   * Sends events in batches without making the caller wait: for code that dispatches a lot.
+   * Call `flush()` before the process exits. Needs a server that accepts arrays on `POST /api/events`.
+   */
+  createDispatcher({ flushInterval = 100, maxBatch = 100, onError }: IEventsDispatcherOptions = {}) {
+    let buffer: Partial<IQelosEvent>[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sending = new Set<Promise<void>>();
+
+    const send = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      if (!buffer.length) return;
+      const events = buffer;
+      buffer = [];
+
+      const request: Promise<void> = this.callApi(this.relativePath, {
+        method: 'post',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(events),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error(`events were rejected with status ${res.status}`);
+        })
+        .catch((error) => onError?.(error, events))
+        .finally(() => sending.delete(request));
+      sending.add(request);
+    };
+
+    return {
+      dispatch: (event: Partial<IQelosEvent>): void => {
+        buffer.push(event);
+        if (buffer.length >= maxBatch) send();
+        else timer ||= setTimeout(send, flushInterval);
+      },
+      /** sends what is waiting, and resolves once every request was answered */
+      flush: async (): Promise<void> => {
+        send();
+        await Promise.all(sending);
+      },
+    };
   }
 }

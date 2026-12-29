@@ -47,6 +47,7 @@ const PACKAGES = [
   { key: 'testing',               dir: 'packages/testing',              kind: 'npm',    workspace: true  },
   { key: 'api-kit',               dir: 'packages/api-kit',              kind: 'npm',    workspace: true  },
   { key: 'fastify-kit',           dir: 'packages/fastify-kit',          kind: 'npm',    workspace: true  },
+  { key: 'queue',                 dir: 'packages/queue',                kind: 'npm',    workspace: true  },
 
   { key: 'plugin-play',           dir: 'packages/plugin-play',          kind: 'npm',    workspace: true  },
   { key: 'integrator-express',    dir: 'integrators/express',           kind: 'npm',    workspace: true  },

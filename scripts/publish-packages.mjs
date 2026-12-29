@@ -29,6 +29,7 @@ const ROOT = resolve(__dirname, '..');
 const PACKAGES = [
   { key: 'global-types',       dir: 'packages/global-types' },
   { key: 'cache-manager',      dir: 'packages/cache-manager' },
+  { key: 'queue',              dir: 'packages/queue' },
   { key: 'web-sdk',            dir: 'packages/web-sdk' },
   { key: 'sdk',                dir: 'packages/sdk' },
   { key: 'testing',            dir: 'packages/testing' },

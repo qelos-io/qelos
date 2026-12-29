@@ -11,6 +11,7 @@ import { isPrivilegedUser } from '../auth/accounts.js';
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 const TOTAL_CAP = 10000;
+const MAX_PER_REQUEST = 500;
 const DAY = 24 * 60 * 60 * 1000;
 const FIELDS = ['user', 'workspace', 'source', 'kind', 'eventName', 'description', 'metadata', 'created'];
 /** endpoints of the service the mock does not implement; they must not be read as event ids */
@@ -82,13 +83,18 @@ export function eventRoutes(router: Router, state: MockState) {
     return jsonResponse(state.events.get(params.eventId) ?? null);
   }));
 
-  // like the service, answer 200 with no body, and drop an event it could not store
+  // like the service: one event or a list of them, answer 200 with no body, and drop what it could not store
   router.register('POST', '/api/events', allowed((auth) => admin(auth) || isPlugin(auth), async (ctx, auth) => {
-    const body = (await ctx.json()) ?? {};
-    const event: Record<string, any> = Object.fromEntries(FIELDS.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]));
-    if (event.source && isPlugin(auth) && !String(event.source).startsWith('plugin:')) event.source = `plugin:${event.source}`;
-    if (event.source && event.kind && event.eventName) {
-      state.events.insert({ metadata: {}, created: new Date().toISOString(), ...event, tenant: state.settings.tenantId });
+    const items: any[] = [(await ctx.json()) ?? {}].flat();
+    if (items.length > MAX_PER_REQUEST) {
+      return jsonResponse({ message: `a request holds up to ${MAX_PER_REQUEST} events` }, 400);
+    }
+    for (const body of items) {
+      const event: Record<string, any> = Object.fromEntries(FIELDS.filter((f) => body?.[f] !== undefined).map((f) => [f, body[f]]));
+      if (event.source && isPlugin(auth) && !String(event.source).startsWith('plugin:')) event.source = `plugin:${event.source}`;
+      if (event.source && event.kind && event.eventName) {
+        state.events.insert({ metadata: {}, created: new Date().toISOString(), ...event, tenant: state.settings.tenantId });
+      }
     }
     return new Response(null, { status: 200 });
   }));
