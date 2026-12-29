@@ -14,29 +14,35 @@ Set these on the **plugins** service (in Helm: `plugins.environment`). Without `
 
 | `QUEUE_PROVIDER` | Settings |
 |---|---|
-| `redis`, `valkey` (also Upstash Redis, with a `rediss://` URL) | `QUEUE_URL`, falls back to the app's Redis |
+| `redis`, `valkey` (also Upstash Redis, with a `rediss://` URL) | `QUEUE_URL` (required) |
 | `sqs` | `QUEUE_URL` (queue URL), `AWS_REGION` and AWS credentials |
 | `kafka` | `QUEUE_URL` (brokers), `QUEUE_KAFKA_USERNAME`, `QUEUE_KAFKA_PASSWORD`, `QUEUE_KAFKA_CA`, `QUEUE_KAFKA_TOPIC` |
 
 `EVENTS_QUEUE_BATCH` changes the batch size.
 
 ::: warning
-Do not use the cache's Redis as the queue if it evicts keys (the Helm chart's does, with `allkeys-lru`): queued events can be dropped when it is full.
+Keep the queue apart from the cache's Redis. A cache that evicts keys (the Helm chart's does, with `allkeys-lru`) can drop every queued event when it is full.
 :::
 
-For a queue inside the cluster, apart from the cache:
+For a queue inside the cluster:
 
 ```yaml
 queue:
   internal:
     enabled: true
+    # storage: 1Gi
+    # storageClassName: do-block-storage
 plugins:
   environment:
     QUEUE_PROVIDER: valkey
     QUEUE_URL: redis://queue-service:6379
 ```
 
-The chart's queue has no persistent volume: events still waiting are lost if its pod is replaced. Use a managed queue when that matters.
+It writes to its own volume (an append-only file, synced every second), so waiting events survive restarts and upgrades. A crash of the node can lose about the last second.
+
+- Keep `storage` at three times `maxMemory` or more, which leaves room to compact the file.
+- Turning the queue off keeps the volume, so nothing is lost by mistake. Delete the `queue-data` claim to remove it.
+- It is a single instance: while it restarts, events are saved directly to the database.
 
 ## Delivery
 

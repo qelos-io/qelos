@@ -3,6 +3,23 @@ A queue inside the cluster, apart from the cache: the cache evicts keys when it 
 Use it with QUEUE_PROVIDER=valkey and QUEUE_URL=redis://queue-service:6379.
 */ -}}
 {{- if ((.Values.queue).internal).enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: queue-data
+  annotations:
+    # turning the queue off must not delete what is waiting in it
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.queue.internal.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.queue.internal.storage | default "1Gi" }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,10 +48,21 @@ spec:
             - {{ include "qelos.maxmemory" (dict "settings" .Values.queue.internal "fallback" "256mb") | quote }}
             - --maxmemory-policy
             - noeviction
+            - --appendonly
+            - "yes"
+            - --dir
+            - /data
+          volumeMounts:
+            - name: data
+              mountPath: /data
           {{- with .Values.queue.internal.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: queue-data
 ---
 apiVersion: v1
 kind: Service

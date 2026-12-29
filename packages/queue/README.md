@@ -14,7 +14,7 @@ if (config) {
 
 | `QUEUE_PROVIDER` | Settings |
 |---|---|
-| `redis`, `valkey` (also Upstash Redis, with a `rediss://` URL) | `QUEUE_URL`, falls back to `REDIS_URL` / `REDIS_HOST` |
+| `redis`, `valkey` (also Upstash Redis, with a `rediss://` URL) | `QUEUE_URL` (required) |
 | `sqs` | `QUEUE_URL` (queue URL), `QUEUE_SQS_REGION` or `AWS_REGION`, the usual AWS credentials, `QUEUE_SQS_ENDPOINT` |
 | `kafka` | `QUEUE_URL` (comma separated brokers), `QUEUE_KAFKA_TOPIC`, `QUEUE_KAFKA_GROUP`, `QUEUE_KAFKA_SSL`, `QUEUE_KAFKA_CA`, `QUEUE_KAFKA_USERNAME`, `QUEUE_KAFKA_PASSWORD`, `QUEUE_KAFKA_SASL_MECHANISM` |
 

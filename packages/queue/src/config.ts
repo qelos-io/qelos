@@ -22,8 +22,8 @@ export function getQueueConfig(env: Env = process.env, channel = 'default'): Que
   switch (provider) {
     case 'redis':
     case 'valkey': {
-      const url = env.QUEUE_URL || env.REDIS_URL || (env.REDIS_HOST ? `${env.REDIS_HOST}:${env.REDIS_PORT || 6379}` : undefined);
-      if (!url) throw new Error(`QUEUE_URL or REDIS_URL is required when QUEUE_PROVIDER is "${provider}"`);
+      // no fallback to the app's Redis: a cache evicts and loses keys, so sharing it has to be asked for
+      const url = required(env, 'QUEUE_URL', provider);
       return { provider: 'redis', url: url.includes('://') ? url : `redis://${url}`, name: `${prefix}:queue:${channel}`, visibilityTimeout };
     }
     case 'sqs':
