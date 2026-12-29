@@ -1,5 +1,5 @@
 /**
- * `GET /api/events` with `Accept: text/event-stream`. Only loaded when `EVENTS_STREAM` is on.
+ * `GET /api/events` with `Accept: text/event-stream`. Only loaded when the stream is enabled.
  * The route lets privileged users only through.
  */
 import type { Hub } from '../services/events-stream/hub';

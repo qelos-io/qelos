@@ -43,7 +43,7 @@ qelos log --kind ai -f
 
 The initial window (`--time`) is printed first. New logs then arrive from the [events stream](/api/events-stream) as they are saved, and the command reconnects and resumes by itself. Nothing is printed twice. Press `Ctrl+C` to stop.
 
-The stream is off by default on the server. Without it, the command says so and checks for new logs every **5 seconds** instead.
+A server can have the stream turned off. Without it, the command says so and checks for new logs every **5 seconds** instead.
 
 ## Get a single log
 

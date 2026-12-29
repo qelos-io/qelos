@@ -12,7 +12,7 @@ import { webhooksRouter } from './webhooks';
 export async function loadRoutes() {
   const app = getApp()
   app.use(managePlugins());
-  await loadEventsStream();
+  loadEventsStream();
   app.use(eventsRouter);
   app.use(integrationSourcesRouter());
   app.use(integrationsRouter());

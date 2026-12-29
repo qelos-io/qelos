@@ -1,3 +1,9 @@
+/** On wherever there is a Redis to run it on, unless `EVENTS_STREAM` is `false`. */
+export function isEventsStreamEnabled(env: NodeJS.ProcessEnv = process.env) {
+  if (env.EVENTS_STREAM === 'false') return false;
+  return env.EVENTS_STREAM === 'true' || !!(env.EVENTS_STREAM_REDIS_URL || env.REDIS_URL || env.REDIS_HOST);
+}
+
 export function getStreamSettings(env: NodeJS.ProcessEnv = process.env) {
   const number = (key: string, fallback: number) => Number(env[key]) || fallback;
 

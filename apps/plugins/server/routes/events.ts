@@ -1,19 +1,27 @@
 import { getRouter, verifyUser, populateUser, getBodyParser } from '@qelos/api-kit';
 import { onlyEditPrivileged, onlyEditPrivilegedOrPlugin } from '../middlewares/privileged-check';
 import { createEvent, getAllEvents, getEvent, getEventsCount, getEventsSum, getEventsOverview, getFilterOptions } from '../controllers/events';
+import { isEventsStreamEnabled } from '../services/events-stream/settings';
+import logger from '../services/logger';
 
 const eventsRouter = getRouter();
 
 // room for a batch, and read only after the caller was let in
 const parseEvents = getBodyParser({ limit: '1mb' });
 
-let streamEvents = (_req, res) => res.status(406).json({ message: 'the events stream is not enabled' }).end();
+const refuse = (status: number, message: string) => (_req, res) => res.status(status).json({ message }).end();
 
-export async function loadEventsStream() {
-  // without the setting, the code of the stream is not even loaded
-  if (process.env.EVENTS_STREAM === 'true') {
-    streamEvents = await (await import('../services/events-stream')).loadEventsStream();
-  }
+let streamEvents = refuse(406, 'the events stream is not enabled');
+
+export function loadEventsStream() {
+  // when it is off, the code of the stream is not even loaded
+  if (!isEventsStreamEnabled()) return;
+  // clients retry a 503
+  streamEvents = refuse(503, 'the events stream is not ready');
+  // not awaited: the service must start even while Redis cannot be reached
+  import('../services/events-stream')
+    .then(async (stream) => { streamEvents = await stream.loadEventsStream(); })
+    .catch((err) => logger.error('failed to start the events stream', err.message));
 }
 
 /** The same events, as a page of the past ones or as a stream of the coming ones. */

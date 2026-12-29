@@ -6,15 +6,15 @@ editLink: true
 
 `GET /api/events` with `Accept: text/event-stream` keeps a [server-sent events](https://developer.mozilla.org/docs/Web/API/Server-sent_events) connection open and sends platform events as they are saved, so your servers do not have to poll. Without that header the same path returns the [list of past events](#request).
 
-It is for **admins only** (`PRIVILEGED_EDIT_ROLES`), like the list: a listener receives every event of the tenant. It is **off by default**, and a stream request then gets `406`.
+It is for **admins only** (`PRIVILEGED_EDIT_ROLES`), like the list: a listener receives every event of the tenant. It is **on by default** wherever the plugins service has a Redis. Turned off, a stream request gets `406`.
 
-## Turning it on
+## Settings
 
 Set these on the **plugins** service (in Helm: `plugins.environment`):
 
 | Variable | Default | |
 |---|---|---|
-| `EVENTS_STREAM` | | `true` turns the stream on |
+| `EVENTS_STREAM` | on with a Redis | `false` turns the stream off |
 | `EVENTS_STREAM_REDIS_URL` | the app's Redis | Redis 6.2+, Valkey or Upstash Redis |
 | `EVENTS_STREAM_HISTORY` | `10000` | recent events kept for reconnecting clients, across all tenants |
 | `EVENTS_STREAM_MAX_CONNECTIONS` | `100` | open streams per user, on each replica. Instances sharing an API token count as one user |
@@ -24,7 +24,7 @@ Set these on the **plugins** service (in Helm: `plugins.environment`):
 ```yaml
 plugins:
   environment:
-    EVENTS_STREAM: "true"
+    EVENTS_STREAM: "false"
 ```
 
 ## Request
