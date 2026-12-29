@@ -1,4 +1,4 @@
-/** Wires the events stream. Only loaded when `EVENTS_STREAM` is on. */
+/** Wires the events stream. Only loaded when the stream is enabled. */
 import { redisUrl } from '../../../config';
 import { createStreamHandler } from '../../controllers/events-stream';
 import { hookEvents } from '../hook-events';

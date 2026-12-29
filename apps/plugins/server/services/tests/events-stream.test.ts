@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHub, Connection } from '../events-stream/hub';
 import { compareIds, Entry, EventsTransport } from '../events-stream/transport';
 import { isWanted, StreamedEvent, Viewer } from '../events-stream/viewer';
+import { isEventsStreamEnabled } from '../events-stream/settings';
 import { createStreamHandler } from '../../controllers/events-stream';
 
 const event = (extra: Partial<StreamedEvent> = {}): StreamedEvent =>
@@ -131,4 +132,11 @@ describe('a stream request', () => {
     const { status } = await request({ search: 'x' });
     assert.equal(status(), 400);
   });
+});
+
+test('the stream is on wherever there is a redis, unless turned off', () => {
+  assert.equal(isEventsStreamEnabled({ REDIS_HOST: 'redis://redis-service' }), true);
+  assert.equal(isEventsStreamEnabled({ EVENTS_STREAM_REDIS_URL: 'redis://x' }), true);
+  assert.equal(isEventsStreamEnabled({ EVENTS_STREAM: 'false', REDIS_URL: 'redis://x' }), false);
+  assert.equal(isEventsStreamEnabled({}), false);
 });
