@@ -23,11 +23,11 @@ spec:
           command:
             - redis-stack-server
             - --maxmemory
-            - 1536mb
+            - {{ include "qelos.maxmemory" (dict "settings" .Values.redis "fallback" "1536mb") | quote }}
             - --maxmemory-policy
             - allkeys-lru
           resources:
-            {{- toYaml .Values.redis.resources | nindent 12 }}
+            {{- toYaml (.Values.redis).resources | nindent 12 }}
 ---
 apiVersion: v1
 kind: Service
