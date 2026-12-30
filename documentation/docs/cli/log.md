@@ -20,6 +20,7 @@ qelos log [id] [options]
 | `--time <duration>` | `-t` | `30m` | How far back to look. A bare number is minutes; units: `s`, `m`, `h`, `d` (e.g. `45s`, `2h`, `1d`) |
 | `--follow` | `-f` | `false` | Keep running and print new logs as they arrive |
 | `--metadata [paths]` | `-m` | | Print each log's metadata: all of it, or only the given paths |
+| `--compact` | | `false` | Print metadata on one line instead of indented |
 | `--json` | | `false` | Print each log as a single JSON line |
 
 ## List logs
@@ -42,6 +43,12 @@ The first column is the log ID. Lines show a short summary only; the full `metad
 
 ```bash
 qelos log --kind proxy -m
+```
+
+Add `--compact` to keep each log on one line, metadata included:
+
+```bash
+qelos log -f -m --compact
 ```
 
 Give paths to print only those, on the same line. Separate them with commas or repeat the option, and use dots to reach inside objects and lists:

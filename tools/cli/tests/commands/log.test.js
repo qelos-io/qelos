@@ -182,6 +182,13 @@ describe('log metadata', () => {
     assert.ok(renderEvent({ ...event, user: 'u1', workspace: 'w1' }, { paths: ['user', 'workspace', 'status'] }).endsWith(' user=u1 workspace=w1 status=502'));
   });
 
+  it('keeps everything on one line when compact', async () => {
+    const { renderEvent, formatEventDetails } = await import('../../services/log/events.mjs');
+    const line = renderEvent(event, { paths: [], compact: true });
+    assert.ok(!line.includes('\n') && line.endsWith(JSON.stringify(event.metadata)));
+    assert.ok(!formatEventDetails(event, { compact: true }).includes('\n'));
+  });
+
   it('prints all of it under the line, and none when not asked', async () => {
     const { renderEvent } = await import('../../services/log/events.mjs');
     const [, ...rest] = renderEvent(event, { paths: [] }).split('\n');

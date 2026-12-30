@@ -60,11 +60,12 @@ const EVENT_FIELDS = ['user', 'workspace'];
 const inline = (value) => (typeof value === 'string' && /^[^\s"\p{C}]+$/u.test(value) ? value : JSON.stringify(value));
 
 /** One event as `log` prints it, with the metadata asked for. */
-export function renderEvent(event, { json, paths } = {}) {
+export function renderEvent(event, { json, paths, compact } = {}) {
   if (!paths) return json ? JSON.stringify(event) : formatEvent(event);
   const picked = paths.length ? pickMetadata(event.metadata, paths) : event.metadata ?? {};
   if (json) return JSON.stringify({ ...event, metadata: picked });
   if (!paths.length) {
+    if (compact) return `${formatEvent(event)} ${JSON.stringify(picked)}`;
     return `${formatEvent(event)}\n${JSON.stringify(picked, null, 2).replace(/^/gm, '  ')}`;
   }
   // the metadata wins when it has the same name
@@ -78,6 +79,6 @@ export function formatEvent(event) {
   return event.description ? `${head} - ${event.description}` : head;
 }
 
-export function formatEventDetails(event) {
-  return JSON.stringify(event, null, 2);
+export function formatEventDetails(event, { compact } = {}) {
+  return JSON.stringify(event, null, compact ? undefined : 2);
 }
