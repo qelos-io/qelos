@@ -177,6 +177,11 @@ describe('log metadata', () => {
     assert.deepStrictEqual(JSON.parse(renderEvent(event, { paths: ['status'], json: true })).metadata, { status: 502 });
   });
 
+  it('takes the user and workspace from the event itself', async () => {
+    const { renderEvent } = await import('../../services/log/events.mjs');
+    assert.ok(renderEvent({ ...event, user: 'u1', workspace: 'w1' }, { paths: ['user', 'workspace', 'status'] }).endsWith(' user=u1 workspace=w1 status=502'));
+  });
+
   it('prints all of it under the line, and none when not asked', async () => {
     const { renderEvent } = await import('../../services/log/events.mjs');
     const [, ...rest] = renderEvent(event, { paths: [] }).split('\n');

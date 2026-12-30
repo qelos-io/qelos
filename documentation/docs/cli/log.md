@@ -54,7 +54,7 @@ qelos log -f -m status,error.code -m items.0.id
 64f1c2b8e4b0a1a2b3c4d5e6 2026-10-07T10:15:02.114Z [proxy] my-endpoint proxy_failure status=502 error.code=no_machine
 ```
 
-A path a log does not have is left out. With `--json`, `metadata` holds only the paths asked for. Because `-m` takes a value, put a log id before it: `qelos log <id> -m status`.
+`user` and `workspace` also print the log's own user and workspace, which are stored next to the metadata. A path a log does not have is left out. With `--json`, `metadata` holds only the paths asked for. Because `-m` takes a value, put a log id before it: `qelos log <id> -m status`.
 
 Metadata may hold personal data or secrets, so mind where you paste the output.
 

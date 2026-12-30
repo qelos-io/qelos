@@ -53,6 +53,9 @@ export function pickMetadata(metadata, paths) {
   return Object.fromEntries(paths.map((path) => [path, valueAt(metadata, path)]).filter(([, value]) => value !== undefined));
 }
 
+/** fields of the event itself that can be asked for by name, next to its metadata */
+const EVENT_FIELDS = ['user', 'workspace'];
+
 /** strings stay bare unless that would blur where they end */
 const inline = (value) => (typeof value === 'string' && /^[^\s"\p{C}]+$/u.test(value) ? value : JSON.stringify(value));
 
@@ -64,7 +67,9 @@ export function renderEvent(event, { json, paths } = {}) {
   if (!paths.length) {
     return `${formatEvent(event)}\n${JSON.stringify(picked, null, 2).replace(/^/gm, '  ')}`;
   }
-  return [formatEvent(event), ...Object.entries(picked).map(([path, value]) => `${path}=${inline(value)}`)].join(' ');
+  // the metadata wins when it has the same name
+  const fields = Object.fromEntries(paths.filter((path) => EVENT_FIELDS.includes(path) && event[path]).map((path) => [path, event[path]]));
+  return [formatEvent(event), ...Object.entries({ ...fields, ...picked }).map(([path, value]) => `${path}=${inline(value)}`)].join(' ');
 }
 
 export function formatEvent(event) {

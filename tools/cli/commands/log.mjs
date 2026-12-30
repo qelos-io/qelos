@@ -25,7 +25,7 @@ export default function logCommand(program) {
         .option('metadata', {
           alias: 'm',
           type: 'string',
-          description: 'Print metadata: all of it, or only the given paths (e.g. -m userId,error.code)',
+          description: 'Print metadata: all of it, or only the given paths (e.g. -m user,error.code)',
         })
         .option('json', { type: 'boolean', default: false, description: 'Print each log as a JSON line' });
     },
