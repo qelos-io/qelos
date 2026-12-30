@@ -36,6 +36,37 @@ export async function fetchEvents(sdk, filters, from, to) {
   return events.reverse();
 }
 
+/**
+ * What `--metadata` asked for: `undefined` when not given, an empty list for everything, otherwise the
+ * paths given, as `a,b.c` or by repeating the option.
+ */
+export function parseMetadataPaths(option) {
+  if (option === undefined) return undefined;
+  return [option].flat().join(',').split(',').map((path) => path.trim()).filter(Boolean);
+}
+
+const valueAt = (source, path) =>
+  path.split('.').reduce((value, key) => (value && Object.hasOwn(value, key) ? value[key] : undefined), source);
+
+/** The paths an event's metadata has, with their values. */
+export function pickMetadata(metadata, paths) {
+  return Object.fromEntries(paths.map((path) => [path, valueAt(metadata, path)]).filter(([, value]) => value !== undefined));
+}
+
+/** strings stay bare unless that would blur where they end */
+const inline = (value) => (typeof value === 'string' && /^[^\s"\p{C}]+$/u.test(value) ? value : JSON.stringify(value));
+
+/** One event as `log` prints it, with the metadata asked for. */
+export function renderEvent(event, { json, paths } = {}) {
+  if (!paths) return json ? JSON.stringify(event) : formatEvent(event);
+  const picked = paths.length ? pickMetadata(event.metadata, paths) : event.metadata ?? {};
+  if (json) return JSON.stringify({ ...event, metadata: picked });
+  if (!paths.length) {
+    return `${formatEvent(event)}\n${JSON.stringify(picked, null, 2).replace(/^/gm, '  ')}`;
+  }
+  return [formatEvent(event), ...Object.entries(picked).map(([path, value]) => `${path}=${inline(value)}`)].join(' ');
+}
+
 export function formatEvent(event) {
   const time = new Date(event.created).toISOString();
   const head = `${event._id} ${time} ${blue(`[${event.kind}]`)} ${yellow(event.source)} ${event.eventName}`;

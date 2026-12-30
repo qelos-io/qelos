@@ -307,6 +307,8 @@ Print platform event logs, optionally following new ones, or fetch one log by id
 ```bash
 qelos log --kind ai --source openai --event-name completion --time 2h
 qelos log -f                    # follow: print new logs as they arrive
+qelos log -f -m                 # with all of each log's metadata
+qelos log -m user,error.code    # with only these metadata values
 qelos log <id>                  # one log with its full metadata
 ```
 

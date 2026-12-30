@@ -22,6 +22,11 @@ export default function logCommand(program) {
           default: false,
           description: 'Print new logs as they arrive',
         })
+        .option('metadata', {
+          alias: 'm',
+          type: 'string',
+          description: 'Print metadata: all of it, or only the given paths (e.g. -m userId,error.code)',
+        })
         .option('json', { type: 'boolean', default: false, description: 'Print each log as a JSON line' });
     },
     logController

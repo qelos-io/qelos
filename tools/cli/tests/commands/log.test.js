@@ -159,3 +159,28 @@ describe('log follow', () => {
     assert.strictEqual(calls[0].from, at(5000));
   });
 });
+
+describe('log metadata', () => {
+  const event = { _id: 'a1', created: new Date(0), kind: 'k', source: 's', eventName: 'e', metadata: { status: 502, error: { code: 'x y' }, items: [{ id: 'i1' }] } };
+
+  it('reads the option as a list of paths', async () => {
+    const { parseMetadataPaths } = await import('../../services/log/events.mjs');
+    assert.strictEqual(parseMetadataPaths(undefined), undefined);
+    assert.deepStrictEqual(parseMetadataPaths(''), []);
+    assert.deepStrictEqual(parseMetadataPaths(['a, b', 'c.d']), ['a', 'b', 'c.d']);
+  });
+
+  it('prints only the paths asked for, leaving out missing ones', async () => {
+    const { renderEvent } = await import('../../services/log/events.mjs');
+    const paths = ['status', 'error.code', 'items.0.id', 'nothing', 'constructor'];
+    assert.ok(renderEvent(event, { paths }).endsWith(' status=502 error.code="x y" items.0.id=i1'));
+    assert.deepStrictEqual(JSON.parse(renderEvent(event, { paths: ['status'], json: true })).metadata, { status: 502 });
+  });
+
+  it('prints all of it under the line, and none when not asked', async () => {
+    const { renderEvent } = await import('../../services/log/events.mjs');
+    const [, ...rest] = renderEvent(event, { paths: [] }).split('\n');
+    assert.deepStrictEqual(JSON.parse(rest.join('\n')), event.metadata);
+    assert.ok(!renderEvent(event).includes('502'));
+  });
+});
