@@ -19,6 +19,8 @@ qelos log [id] [options]
 | `--event-name <name>` | | | Only logs with this event name |
 | `--time <duration>` | `-t` | `30m` | How far back to look. A bare number is minutes; units: `s`, `m`, `h`, `d` (e.g. `45s`, `2h`, `1d`) |
 | `--follow` | `-f` | `false` | Keep running and print new logs as they arrive |
+| `--metadata [paths]` | `-m` | | Print each log's metadata: all of it, or only the given paths |
+| `--compact` | | `false` | Print metadata on one line instead of indented |
 | `--json` | | `false` | Print each log as a single JSON line |
 
 ## List logs
@@ -34,6 +36,34 @@ Logs are printed oldest first, one per line:
 ```
 
 The first column is the log ID. Lines show a short summary only; the full `metadata` is not printed in the list. Use `--json` to get the complete item per line, or fetch a single log by ID (below).
+
+## Metadata
+
+`-m` alone prints all of each log's metadata under its line:
+
+```bash
+qelos log --kind proxy -m
+```
+
+Add `--compact` to keep each log on one line, metadata included:
+
+```bash
+qelos log -f -m --compact
+```
+
+Give paths to print only those, on the same line. Separate them with commas or repeat the option, and use dots to reach inside objects and lists:
+
+```bash
+qelos log -f -m status,error.code -m items.0.id
+```
+
+```
+64f1c2b8e4b0a1a2b3c4d5e6 2026-10-07T10:15:02.114Z [proxy] my-endpoint proxy_failure status=502 error.code=no_machine
+```
+
+`user` and `workspace` also print the log's own user and workspace, which are stored next to the metadata. A path a log does not have is left out. With `--json`, `metadata` holds only the paths asked for. Because `-m` takes a value, put a log id before it: `qelos log <id> -m status`.
+
+Metadata may hold personal data or secrets, so mind where you paste the output.
 
 ## Follow logs
 

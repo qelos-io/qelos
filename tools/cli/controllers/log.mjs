@@ -1,20 +1,23 @@
 import { initializeSdk } from '../services/config/sdk.mjs';
 import { logger, red } from '../services/utils/logger.mjs';
-import { parseTime, fetchEvents, formatEvent, formatEventDetails } from '../services/log/events.mjs';
+import { parseTime, fetchEvents, parseMetadataPaths, renderEvent, formatEventDetails } from '../services/log/events.mjs';
 import { followEvents } from '../services/log/follow.mjs';
 
 export default async function logController(argv) {
-  const { id, kind, source, eventName, time, follow, json } = argv;
+  const { id, kind, source, eventName, time, follow, json, compact } = argv;
+  const paths = parseMetadataPaths(argv.metadata);
   try {
     if (id) {
       const sdk = await initializeSdk();
-      console.log(formatEventDetails(await sdk.events.getEvent(id)));
+      const event = await sdk.events.getEvent(id);
+      // the whole event has its metadata already; with paths, only those are printed
+      console.log(paths?.length ? renderEvent(event, { json, paths }) : formatEventDetails(event, { compact }));
       return;
     }
     const windowMs = parseTime(time);
     const sdk = await initializeSdk();
     const filters = { kind, source, eventName };
-    const print = (event) => console.log(json ? JSON.stringify(event) : formatEvent(event));
+    const print = (event) => console.log(renderEvent(event, { json, paths, compact }));
 
     const to = new Date();
     const from = new Date(to.getTime() - windowMs);
