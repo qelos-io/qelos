@@ -114,7 +114,9 @@ export async function pushPricingPlans(sdk, dirPath, options = {}) {
         await sdk.managePayments.updatePlan(_id, payload);
         logger.success(`Updated pricing plan: ${planData.name}`);
       } else {
-        await sdk.managePayments.createPlan(payload);
+        const created = await sdk.managePayments.createPlan(payload);
+        // without the id in the file, the next push would create the plan again
+        fs.writeFileSync(filePath, JSON.stringify(sanitizePlanForFile(created), null, 2), 'utf-8');
         logger.success(`Created pricing plan: ${planData.name}`);
       }
     })

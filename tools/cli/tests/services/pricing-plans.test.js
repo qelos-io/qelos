@@ -206,6 +206,24 @@ describe('pricing-plans service', () => {
       assert.strictEqual(created[0].name, 'Starter');
     });
 
+    it('keeps the new id in the file, so a second push updates instead of creating', async () => {
+      const { pushPricingPlans } = await loadPricingPlansModule();
+      const calls = [];
+      const sdk = makeSdk({
+        createPlan: async (data) => {
+          calls.push('create');
+          return { _id: 'new-id', tenant: 't', ...data };
+        },
+        updatePlan: async (id) => calls.push(`update ${id}`),
+      });
+      fs.writeFileSync(path.join(tmpDir, 'starter.pricing-plan.json'), JSON.stringify({ name: 'Starter' }), 'utf-8');
+
+      await pushPricingPlans(sdk, tmpDir);
+      await pushPricingPlans(sdk, tmpDir);
+
+      assert.deepStrictEqual(calls, ['create', 'update new-id']);
+    });
+
     it('strips server-only fields (tenant, created) before pushing', async () => {
       const { pushPricingPlans } = await loadPricingPlansModule();
       const payloads = [];

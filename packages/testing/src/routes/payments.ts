@@ -26,12 +26,16 @@ const CHECKOUT_STATUS: Record<string, number> = {
   PAYMENTS_NOT_CONFIGURED: 500,
   MISSING_REDIRECT_URLS: 400,
   INVALID_CHECKOUT_AMOUNT: 400,
+  PROVIDER_OPTIONS_UNSUPPORTED: 400,
   COUPON_NOT_FOUND: 400,
   COUPON_EXPIRED: 400,
   COUPON_NOT_YET_VALID: 400,
   COUPON_MAX_REDEMPTIONS: 400,
   COUPON_NOT_APPLICABLE: 400,
 };
+
+/** Sumit's page size */
+const PAYMENTS_PAGE = 1000;
 
 const only = (source: Record<string, any>, fields: string[]) =>
   Object.fromEntries(fields.filter((f) => source[f] !== undefined).map((f) => [f, source[f]]));
@@ -288,6 +292,9 @@ export function paymentRoutes(router: Router, state: MockState) {
     }
 
     const config = provider();
+    if (Object.keys(params.providerOptions ?? {}).length && config.providerKind && config.providerKind !== 'sumit') {
+      throw new PaymentsError('PROVIDER_OPTIONS_UNSUPPORTED', 'providerOptions are supported by the Sumit payment provider only');
+    }
     if (plan.dynamic && config.providerKind && config.providerKind !== 'sumit') {
       throw new PaymentsError(
         'DYNAMIC_PLAN_UNSUPPORTED_PROVIDER',
@@ -344,6 +351,8 @@ export function paymentRoutes(router: Router, state: MockState) {
     const params = { ...body, billableEntityType, billableEntityId };
     try {
       if (!privileged && !mayCheckOut(auth, body)) return message('access denied', 403);
+      const refused = rules.providerOptionsProblem(body.providerOptions, privileged);
+      if (refused) return message(refused.message, refused.code === 'PROVIDER_OPTION_FORBIDDEN' ? 403 : 400, refused.code);
       if (!subscriptionId) {
         if (!billingCycle) return message('billingCycle is required', 400);
         if (!billableEntityId) return message('Could not determine billable entity', 400);
@@ -365,6 +374,41 @@ export function paymentRoutes(router: Router, state: MockState) {
     if (!subscription) return message('cancellation failed', 404, 'SUBSCRIPTION_NOT_FOUND');
     if (!mayAccess(auth, subscription)) return message('access denied', 403);
     return store.setStatus(subscription._id, 'canceled');
+  }));
+
+  // ---------------------------------------------------------------- provider payments
+  const notSumit = () => {
+    try {
+      const { providerKind } = provider();
+      if (!providerKind || providerKind === 'sumit') return undefined;
+      return message('Looking up payments requires the Sumit payment provider', 400, 'UNSUPPORTED_PROVIDER');
+    } catch (e) {
+      const error = failure(e);
+      return message(error.message, 500, error.code);
+    }
+  };
+  const payments = () => state.collection('providerPayments').list();
+  const shown = ({ _id, ...payment }: Doc) => ({ id: _id, ...payment });
+
+  router.register('GET', '/api/payments/transactions', admin((ctx) => {
+    const [from, to] = [ctx.query.get('from'), ctx.query.get('to')].map((value) => Date.parse(value ?? ''));
+    const startIndex = Number(ctx.query.get('startIndex') || 0);
+    if (Number.isNaN(from) || Number.isNaN(to) || !Number.isInteger(startIndex) || startIndex < 0) {
+      return message('from and to dates are required, and startIndex must not be negative', 400);
+    }
+    const within = payments().filter((p) => Date.parse(p.date) >= from && Date.parse(p.date) <= to);
+    return notSumit() ?? {
+      payments: within.slice(startIndex, startIndex + PAYMENTS_PAGE).map(shown),
+      ...(within.length > startIndex + PAYMENTS_PAGE ? { nextStartIndex: startIndex + PAYMENTS_PAGE } : {}),
+    };
+  }));
+  router.register('GET', '/api/payments/transactions/:paymentId', admin((ctx) => {
+    const { paymentId } = ctx.params;
+    if (!/^\d{1,18}$/.test(paymentId)) return message('paymentId must be a number', 400);
+    const refused = notSumit();
+    if (refused) return refused;
+    const payment = state.collection('providerPayments').get(paymentId);
+    return payment ? shown(payment) : message('Payment not found', 404, 'PAYMENT_NOT_FOUND');
   }));
 
   // ---------------------------------------------------------------- invoices

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { isAllowedHostHeader, isLoopbackHost, parseServeArgs, serve } from '../src/cli/serve.js';
 
 test('parseServeArgs: defaults, flags and inline values', () => {
@@ -59,5 +62,23 @@ test('serve: warns when bound to a non-loopback host', async () => {
     assert.ok(err.some((m) => m.includes('WARNING')));
   } finally {
     await handle.close();
+  }
+});
+
+test('serve: an events stream arrives as it is written', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qelos-serve-'));
+  writeFileSync(join(dir, 'personas.json'), JSON.stringify([{ email: 'admin@x.com', roles: ['admin'] }]));
+  const handle = await serve(['--dir', dir], { out: () => {}, err: () => {} });
+  const abort = new AbortController();
+  try {
+    const headers = { accept: 'text/event-stream', 'x-qelos-mock-persona': 'admin@x.com' };
+    const res = await fetch(`${handle.origin}/api/events`, { headers, signal: abort.signal });
+    assert.equal(res.status, 200);
+    const { value } = await res.body!.getReader().read();
+    assert.match(new TextDecoder().decode(value), /^retry: 3000/);
+  } finally {
+    abort.abort();
+    await handle.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

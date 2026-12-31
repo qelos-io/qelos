@@ -220,6 +220,9 @@ export function buildSumitRecurringCancelBody(payload: Record<string, any>, cred
 
 export const SUMIT_OPERATION_ENDPOINTS: Record<string, string> = {
   createCustomer: '/accounting/customers/create/',
+  updateCustomer: '/accounting/customers/update/',
+  getPayment: '/billing/payments/get/',
+  listPayments: '/billing/payments/list/',
   setPaymentDetails: '/billing/paymentmethods/setforcustomer/',
   createRecurringPayment: '/billing/recurring/charge/',
   beginCheckoutRedirect: '/billing/payments/beginredirect/',

@@ -75,6 +75,7 @@ export const ClaudeAITargetOperation = {
 
 export const SumitTargetOperation = {
   createCustomer: 'createCustomer',
+  updateCustomer: 'updateCustomer',
   setPaymentDetails: 'setPaymentDetails',
   // Placeholder for payment methods
   listPaymentMethods: 'listPaymentMethods',

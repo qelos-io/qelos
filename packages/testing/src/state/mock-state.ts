@@ -25,6 +25,7 @@ export const COLLECTION_NAMES = [
   'coupons',
   'subscriptions',
   'invoices',
+  'providerPayments',
 
   'events',
   'agents',
@@ -42,10 +43,18 @@ const ENTITIES_FILE = 'entities';
 
 /** Typed accessor over one collection (array of documents with `_id`). */
 export class Collection<T extends Doc = Doc> {
+  private listeners = new Set<(item: T) => void>();
+
   constructor(
     private items: T[],
     private touch: () => void,
   ) {}
+
+  /** Hear of every document `insert` adds. Returns a function that stops listening. */
+  onInsert(listener: (item: T) => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
 
   /** @internal swap content in place, keeping the accessor valid */
   _replace(items: T[]) {
@@ -65,6 +74,7 @@ export class Collection<T extends Doc = Doc> {
     const item = { ...doc, _id: doc._id || generateId() } as T;
     this.items.push(item);
     this.touch();
+    for (const listener of this.listeners) listener(item);
     return item;
   }
   /** Replace a document wholesale (the new doc may carry a different `_id`). */

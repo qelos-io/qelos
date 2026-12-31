@@ -51,6 +51,14 @@ export async function send(res: ServerResponse, response: Response) {
   const cookies = response.headers.getSetCookie?.() ?? [];
   if (cookies.length) headers['set-cookie'] = cookies;
   res.writeHead(response.status, headers);
+  // an events stream has no end to wait for: pass it on as it comes
+  if (response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
+    const reader = response.body.getReader();
+    res.on('close', () => void reader.cancel());
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) res.write(chunk.value);
+    res.end();
+    return;
+  }
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 

@@ -10,8 +10,12 @@ export interface PaymentOptions {
 
 /** What the payment provider would report. No money moves: each call changes the subscription as its webhook would. */
 export interface PaymentsControls {
-  /** A successful payment: a pending or past due subscription becomes active. Always adds a paid invoice. */
-  pay(subscriptionId: string, options?: PaymentOptions): { subscription: Doc; invoice: Doc };
+  /**
+   * A successful payment: a pending or past due subscription becomes active. Always adds a paid invoice.
+   * With Sumit (or no configured provider) it also returns the `payment` that
+   * `sdk.managePayments.getProviderPayment(payment.id)` looks up.
+   */
+  pay(subscriptionId: string, options?: PaymentOptions): { subscription: Doc; invoice: Doc; payment?: Doc };
   /** A failed payment: the subscription becomes `past_due`. */
   fail(subscriptionId: string): Doc;
   /** The subscription was canceled on the provider's side. */
@@ -25,6 +29,23 @@ export function createPaymentsControls(state: MockState): PaymentsControls {
     if (!store.subscriptions.get(id)) throw new Error(`@qelos/testing: subscription not found: ${id}`);
     return store.existing(id);
   };
+
+  /** what Sumit would report for this payment; the numbers are its payment ids */
+  function recordPayment(subscription: Doc, amount: number, currency: string, at: Date): Doc | undefined {
+    if (subscription.providerKind && subscription.providerKind !== 'sumit') return undefined;
+    const payments = state.collection('providerPayments');
+    const { _id, ...payment } = payments.insert({
+      _id: String(1000 + payments.size),
+      valid: true,
+      amount,
+      currency,
+      date: at.toISOString(),
+      planId: subscription.planId,
+      billableEntityType: subscription.billableEntityType,
+      billableEntityId: subscription.billableEntityId,
+    });
+    return { _id, id: _id, ...payment };
+  }
 
   return {
     pay(subscriptionId, options = {}) {
@@ -61,7 +82,7 @@ export function createPaymentsControls(state: MockState): PaymentsControls {
         items: [{ description: `Subscription - ${subscription.billingCycle}`, amount, quantity: 1 }],
         created: start.toISOString(),
       });
-      return { subscription, invoice };
+      return { subscription, invoice, payment: recordPayment(subscription, amount, invoice.currency, start) };
     },
     fail: (subscriptionId) => store.setStatus(known(subscriptionId)._id, 'past_due'),
     cancel: (subscriptionId) => store.setStatus(known(subscriptionId)._id, 'canceled'),
