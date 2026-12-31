@@ -1,9 +1,9 @@
 import { QelosSDKOptions } from './types.js';
 import BaseSDK from './base-sdk.js';
-import { IPlan, ISubscription, ISubscriptionActivityItem, IInvoice, ICoupon, BillingCycle, CheckoutCustomer } from '@qelos/global-types';
+import { IPlan, ISubscription, ISubscriptionActivityItem, IInvoice, ICoupon, BillingCycle, CheckoutCustomer, BillableEntityType, CheckoutProviderOptions } from '@qelos/global-types';
 
 export interface CheckoutRequest {
-  /** Required when not providing `subscriptionId`. Must be a non-dynamic plan. */
+  /** Required when not providing `subscriptionId`. A dynamic plan also needs `amount` (admins only). */
   planId?: string;
   /** Required when not providing `subscriptionId`. */
   billingCycle?: BillingCycle;
@@ -22,11 +22,29 @@ export interface CheckoutRequest {
    */
   reset?: boolean;
   /**
-   * Pre-created subscription ID. Required for dynamic plans — the admin must set
-   * `dynamicAmount` on the subscription before this checkout call will succeed.
+   * Pre-created subscription ID. For dynamic plans, an admin must have set
+   * `dynamicAmount` on it before this checkout call will succeed.
    * When provided, `planId` and `billingCycle` are ignored.
    */
   subscriptionId?: string;
+  /**
+   * Admins only (ignored otherwise). With `planId`, creates a subscription for this
+   * amount and checks it out in one call.
+   */
+  amount?: number;
+  /** The account to bill. Defaults to the caller's; regular users may name only their own. */
+  billableEntityType?: BillableEntityType;
+  billableEntityId?: string;
+  /**
+   * Sumit payment page settings, e.g. `{ Language: 1 }` for English. Regular users may
+   * set `Language` only.
+   */
+  providerOptions?: CheckoutProviderOptions;
+  /**
+   * Sumit keeps the name and e-mail it first saw for a customer. Set this to replace
+   * them with the ones in `customer`.
+   */
+  updateCustomer?: boolean;
 }
 
 export interface CheckoutResponse {
@@ -76,7 +94,8 @@ export default class QlPayments extends BaseSDK {
    * **Static plans**: pass `planId` + `billingCycle` (a subscription is created
    * inline).
    *
-   * **Dynamic plans**: the user must first call `subscribeToPlan()` to create a
+   * **Dynamic plans**: an admin may pass `planId` + `billingCycle` + `amount`.
+   * Otherwise the user must first call `subscribeToPlan()` to create a
    * pending subscription, then an admin must set the dynamic amount via
    * `setSubscriptionDynamicAmount()`. Only then should this method be called with
    * `subscriptionId` pointing to that pending subscription.

@@ -3,6 +3,7 @@ import * as CheckoutService from '../services/checkout-service';
 import * as SubscriptionsService from '../services/subscriptions-service';
 import { BillingCycle, BillableEntityType, CheckoutCustomer } from '@qelos/global-types';
 import { emitCheckoutFailedEvent } from '../services/platform-events.js';
+import { parseProviderOptions } from '../services/provider-options';
 
 function resolveCheckoutCustomer(req): CheckoutCustomer | undefined {
   const explicit: CheckoutCustomer | undefined = req.body?.customer;
@@ -111,6 +112,11 @@ export async function initiateCheckout(req, res: Response) {
       return;
     }
 
+    // before anything is written, so a refused request leaves no pending subscription behind
+    const providerOptions = parseProviderOptions(req.body.providerOptions, !!isPrivileged);
+    // only details named in the request may replace stored ones: the caller's own name is not the customer's
+    const updateCustomer = req.body.updateCustomer === true && !!req.body.customer;
+
     let resolvedSubscriptionId: string | undefined = subscriptionId;
 
     if (!resolvedSubscriptionId && isPrivileged && planId && amount) {
@@ -137,7 +143,7 @@ export async function initiateCheckout(req, res: Response) {
       resolvedSubscriptionId = pendingSub._id.toString();
     }
 
-    const customer = resolveCheckoutCustomer(req);
+    const customer = updateCustomer ? req.body.customer : resolveCheckoutCustomer(req);
 
     if (resolvedSubscriptionId) {
       const result = await CheckoutService.initiateCheckout(tenant, {
@@ -147,6 +153,8 @@ export async function initiateCheckout(req, res: Response) {
         cancelUrl,
         reset: reset === true,
         customer,
+        providerOptions,
+        updateCustomer,
       }, checkoutContext(req));
       res.status(200).json(result).end();
       return;
@@ -176,6 +184,8 @@ export async function initiateCheckout(req, res: Response) {
       cancelUrl,
       reset: reset === true,
       customer,
+      providerOptions,
+      updateCustomer,
     }, checkoutContext(req));
 
     res.status(200).json(result).end();
@@ -196,6 +206,9 @@ export async function initiateCheckout(req, res: Response) {
       UNSUPPORTED_PROVIDER: 400,
       MISSING_REDIRECT_URLS: 400,
       INVALID_CHECKOUT_AMOUNT: 400,
+      INVALID_PROVIDER_OPTIONS: 400,
+      PROVIDER_OPTION_FORBIDDEN: 403,
+      PROVIDER_OPTIONS_UNSUPPORTED: 400,
       INVALID_SUMIT_COMPANY_ID: 400,
       MISSING_SUMIT_CREDENTIALS: 400,
       UNSUPPORTED_SUMIT_CURRENCY: 400,

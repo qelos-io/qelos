@@ -3,7 +3,8 @@ import BaseSDK from '../base-sdk.js';
 import {
   IPlan, ISubscription, ISubscriptionActivityItem, ISubscriptionsSummary, IInvoice, ICoupon,
   BillableEntityType, SubscriptionStatus, InvoiceStatus, BillingCycle,
-  IPaymentsConfigurationMetadata, CheckoutCustomer,
+  IPaymentsConfigurationMetadata, CheckoutCustomer, CheckoutProviderOptions,
+  IProviderPayment, IProviderPaymentsPage,
 } from '@qelos/global-types';
 
 export interface PaymentsConfigurationRecord {
@@ -34,6 +35,10 @@ export interface AdminCheckoutRequest {
    * instead of falling back to the raw billable entity ID.
    */
   customer?: CheckoutCustomer;
+  /** Sumit payment page settings: language, terminal, VAT, installments and so on. */
+  providerOptions?: CheckoutProviderOptions;
+  /** Replace the name and e-mail Sumit holds for this customer with the ones in `customer`. */
+  updateCustomer?: boolean;
 }
 
 export interface CreateSubscriptionData {
@@ -98,6 +103,23 @@ export default class QlPaymentsAdmin extends BaseSDK {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(params),
     });
+  }
+
+  // --- Provider payments (Sumit) ---
+
+  /**
+   * A one-off payment as the provider reports it. Confirm it before delivering what was
+   * bought: check `valid`, `amount`, `currency`, `planId` and `billableEntityId`.
+   * Payments that were not opened by this tenant's checkout are not found.
+   */
+  getProviderPayment(paymentId: string) {
+    return this.callJsonApi<IProviderPayment>(`/api/payments/transactions/${encodeURIComponent(paymentId)}`);
+  }
+
+  /** Payments made between two dates, e.g. to catch buyers who never returned to the site. */
+  getProviderPayments(query: { from: string; to: string; startIndex?: number }) {
+    const qs = new URLSearchParams(query as any);
+    return this.callJsonApi<IProviderPaymentsPage>(`/api/payments/transactions?${qs}`);
   }
 
   // --- Subscriptions ---

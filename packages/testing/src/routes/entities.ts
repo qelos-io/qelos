@@ -25,6 +25,8 @@ type Scopes = true | string[];
 
 const PUBLIC_USER_DATA = ['firstName', 'lastName', 'profileImage'];
 const PUBLIC_WS_DATA = ['name', 'logo'];
+/** the service's `BULK_MAX_ITEMS` default */
+const BULK_MAX_ITEMS = 1000;
 
 /** Mirrors `getUserPermittedScopes` of the no-code service. `true` = unrestricted. */
 function permittedScopes(actor: MockActor | null, blueprint: BlueprintDoc, operation: Operation, scopeToCurrentUser: boolean): Scopes {
@@ -234,11 +236,10 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
       return shaped;
     });
 
-    router.register('POST', base, async (ctx) => {
-      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
-      const { unrestricted } = authorize(actor, blueprint, 'create', scopeToCurrentUser);
-      const body = (await ctx.json()) || {};
-      const checks = await valueChecks(blueprint, 'something went wrong with entity creation');
+    type Checks = Awaited<ReturnType<typeof valueChecks>>;
+
+    /** the entity a create request asks for, validated but not stored; `others` are accepted and not stored yet */
+    async function prepareEntity(blueprint: BlueprintDoc, body: Record<string, any>, actor: MockActor | null, unrestricted: boolean, checks: Checks, others: Doc[] = []) {
       const metadata = validateMetadata(buildMetadataInput({}, body, blueprint), blueprint, checks);
       const user = (unrestricted && body.user) || actor?._id;
       const workspace = (unrestricted && body.workspace) || actor?.workspace?._id;
@@ -249,31 +250,21 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
       await applyUpdateMapping(blueprint, draft, loadJq, checks);
       checkRelations(state, blueprint, metadata);
       // like permissions, limitations are not checked for an unidentified caller
-      const existing = state.entities.list(blueprint.identifier);
+      const existing = [...state.entities.list(blueprint.identifier), ...others];
       if (actor && reachedLimit(blueprint.limitations ?? [], actor, { user, workspace, metadata }, existing, (e) => metadataOf(e, blueprint))) {
         throw new MockHttpError(403, 'reached limit of allowed entities');
       }
-      const entity = state.entities.insert(blueprint.identifier, {
-        _id: id,
-        identifier: id,
-        blueprint: blueprint.identifier,
-        user,
-        workspace,
-        metadata,
-        created: now,
-        updated: now,
-      });
-      dispatch(state, blueprint, 'create', entity);
-      return present(entity, blueprint, flatDefault(query, ctx.request.headers));
-    });
+      return { _id: id, identifier: id, blueprint: blueprint.identifier, user, workspace, metadata, created: now, updated: now };
+    }
 
-    router.register('PUT', `${base}/:id`, async (ctx) => {
-      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
-      const { unrestricted, scopeFilter } = authorize(actor, blueprint, 'update', scopeToCurrentUser);
-      const entity = findEntity(state, blueprint.identifier, ctx.params.id);
-      if (!entity || !scopeFilter(entity)) throw new MockHttpError(404, 'entity not found');
-      const body = (await ctx.json()) || {};
-      const checks = await valueChecks(blueprint, 'something went wrong with entity');
+    function saveEntity(blueprint: BlueprintDoc, draft: Doc): Doc {
+      const entity = state.entities.insert(blueprint.identifier, draft);
+      dispatch(state, blueprint, 'create', entity);
+      return entity;
+    }
+
+    /** merge the changes into a stored entity, validate and save */
+    async function changeEntity(blueprint: BlueprintDoc, entity: Doc, body: Record<string, any>, unrestricted: boolean, checks: Checks): Promise<Doc> {
       const metadata = validateMetadata(buildMetadataInput(metadataOf(entity, blueprint), body, blueprint), blueprint, checks);
       const patch: Record<string, any> = { metadata, updated: new Date().toISOString() };
       if (unrestricted && body.user) patch.user = body.user;
@@ -291,6 +282,110 @@ export function entitiesRoutes({ resolveActor, warn = console.warn }: EntitiesRo
       const before = { ...entity, metadata: metadataOf(entity, blueprint) };
       const updated = state.entities.update(blueprint.identifier, entity._id, patch)!;
       dispatch(state, blueprint, 'update', updated, { modifiedFields: modifiedFields(before, updated, blueprint) });
+      return updated;
+    }
+
+    /** who may use a bulk operation, and on what: the blueprint's `bulk` settings, then its permissions */
+    async function bulkRequest(ctx: RouteContext, operation: Exclude<Operation, 'read'>, field: 'items' | 'identifiers') {
+      const request = await context(ctx);
+      const { actor, blueprint, scopeToCurrentUser } = request;
+      // like permissions, the roles are not checked for an unidentified caller; the blueprint's setting is
+      if (!isSignedIn(actor) || (actor && !actor._id)) throw new MockHttpError(401, 'you must be logged in to use bulk operations');
+      const bulk = blueprint.bulk;
+      const allowed = bulk?.[operation] &&
+        (!actor || actor.roles.includes('admin') || bulk.roles?.some((role: string) => role === '*' || actor.roles.includes(role)));
+      if (!allowed) throw new MockHttpError(403, 'bulk operation not permitted');
+      const { unrestricted, scopeFilter } = authorize(actor, blueprint, operation, scopeToCurrentUser);
+      const items: any[] = (await ctx.json())?.[field];
+      if (!Array.isArray(items) || !items.length || items.length > BULK_MAX_ITEMS) {
+        throw new MockHttpError(400, `${field} has to be an array of 1 to ${BULK_MAX_ITEMS} values`);
+      }
+      return { ...request, unrestricted, scopeFilter, items };
+    }
+
+    const failed = (index: number, error: unknown, identifier?: string) => {
+      if (error instanceof MockHttpError) return { index, identifier, status: error.status, message: error.message };
+      return { index, identifier, status: 500, message: 'something went wrong with entity' };
+    };
+    const summary = (results: { status: number }[]) => {
+      const succeeded = results.filter((r) => r.status === 200).length;
+      return { succeeded, failed: results.length - succeeded, results };
+    };
+    const missing = (index: number, identifier: unknown) => ({ index, status: 404, identifier, message: 'entity not found, or listed twice' });
+
+    // registered before `:id` so "bulk" is not treated as an identifier
+    router.register('POST', `${base}/bulk`, async (ctx) => {
+      const { actor, blueprint, query, unrestricted, items } = await bulkRequest(ctx, 'create', 'items');
+      const checks = await valueChecks(blueprint, 'something went wrong with entity creation');
+      // relations are checked against what is stored, not against other items of the request
+      const results: any[] = [];
+      const accepted: { index: number; draft: Doc }[] = [];
+      for (const [index, body] of items.entries()) {
+        try {
+          accepted.push({ index, draft: await prepareEntity(blueprint, body || {}, actor, unrestricted, checks, accepted.map((a) => a.draft)) });
+        } catch (error) {
+          results.push(failed(index, error));
+        }
+      }
+      for (const { index, draft } of accepted) {
+        const entity = saveEntity(blueprint, draft);
+        results.push({ index, status: 200, identifier: identifierOf(entity), entity: present(entity, blueprint, flatDefault(query, ctx.request.headers)) });
+      }
+      return summary(results.sort((a, b) => a.index - b.index));
+    });
+
+    router.register('PUT', `${base}/bulk`, async (ctx) => {
+      const { blueprint, query, unrestricted, scopeFilter, items } = await bulkRequest(ctx, 'update', 'items');
+      const checks = await valueChecks(blueprint, 'something went wrong with entity');
+      const byIdentifier = new Map(state.entities.list(blueprint.identifier).filter(scopeFilter).map((e) => [identifierOf(e), e]));
+      const results: any[] = [];
+      for (const [index, body] of items.entries()) {
+        const entity = byIdentifier.get(body?.identifier);
+        if (!entity) {
+          results.push(missing(index, body?.identifier));
+          continue;
+        }
+        byIdentifier.delete(body.identifier);
+        try {
+          const updated = await changeEntity(blueprint, entity, body, unrestricted, checks);
+          results.push({ index, status: 200, identifier: body.identifier, entity: present(updated, blueprint, flatDefault(query, ctx.request.headers)) });
+        } catch (error) {
+          results.push(failed(index, error, body.identifier));
+        }
+      }
+      return summary(results);
+    });
+
+    router.register('DELETE', `${base}/bulk`, async (ctx) => {
+      const { blueprint, scopeFilter, items } = await bulkRequest(ctx, 'delete', 'identifiers');
+      const byIdentifier = new Map(state.entities.list(blueprint.identifier).filter(scopeFilter).map((e) => [identifierOf(e), e]));
+      return summary(items.map((identifier, index) => {
+        const entity = byIdentifier.get(identifier);
+        if (!entity) return missing(index, identifier);
+        byIdentifier.delete(identifier);
+        state.entities.remove(blueprint.identifier, entity._id);
+        dispatch(state, blueprint, 'delete', entity);
+        return { index, status: 200, identifier };
+      }));
+    });
+
+    router.register('POST', base, async (ctx) => {
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { unrestricted } = authorize(actor, blueprint, 'create', scopeToCurrentUser);
+      const body = (await ctx.json()) || {};
+      const checks = await valueChecks(blueprint, 'something went wrong with entity creation');
+      const entity = saveEntity(blueprint, await prepareEntity(blueprint, body, actor, unrestricted, checks));
+      return present(entity, blueprint, flatDefault(query, ctx.request.headers));
+    });
+
+    router.register('PUT', `${base}/:id`, async (ctx) => {
+      const { actor, blueprint, query, scopeToCurrentUser } = await context(ctx);
+      const { unrestricted, scopeFilter } = authorize(actor, blueprint, 'update', scopeToCurrentUser);
+      const entity = findEntity(state, blueprint.identifier, ctx.params.id);
+      if (!entity || !scopeFilter(entity)) throw new MockHttpError(404, 'entity not found');
+      const body = (await ctx.json()) || {};
+      const checks = await valueChecks(blueprint, 'something went wrong with entity');
+      const updated = await changeEntity(blueprint, entity, body, unrestricted, checks);
       return present(updated, blueprint, flatDefault(query, ctx.request.headers));
     });
 

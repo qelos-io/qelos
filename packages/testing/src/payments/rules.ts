@@ -179,3 +179,42 @@ export function discountedPrice(price: number, coupon: Record_, benefitEndsAt?: 
   if (coupon.discountType === 'fixed') return Math.max(0, round(price - coupon.discountValue));
   return price;
 }
+
+const text = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 500;
+const flag = (value: unknown) => typeof value === 'boolean';
+const whole = (min: number, max: number) => (value: unknown) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** the Sumit page settings a checkout may carry, as `apps/payments` accepts them */
+const PROVIDER_OPTIONS: Record<string, (value: unknown) => boolean> = {
+  Language: whole(0, 3),
+  MerchantNumber: text,
+  Header: text,
+  ExpirationHours: whole(1, 240),
+  MaximumPayments: whole(0, 120),
+  MinimumPaymentsCredit: whole(0, 120),
+  DocumentDescription: text,
+  DraftDocument: flag,
+  SendUpdateByEmailAddress: text,
+  UpdateCustomerOnSuccess: flag,
+  UpdateOrganizationOnSuccess: flag,
+  UpdateOrganizationOnFailure: flag,
+  PreventSavingPaymentMethod: flag,
+  TermsID: whole(1, Number.MAX_SAFE_INTEGER),
+  VATIncluded: flag,
+  VATRate: (value) => typeof value === 'number' && value >= 0 && value <= 100,
+};
+
+/** Why `providerOptions` would be refused, with the service's code and message; undefined when accepted. */
+export function providerOptionsProblem(input: unknown, isPrivileged: boolean): { code: string; message: string } | undefined {
+  if (input === undefined || input === null) return undefined;
+  const invalid = (message: string) => ({ code: 'INVALID_PROVIDER_OPTIONS', message });
+  if (typeof input !== 'object' || Array.isArray(input)) return invalid('providerOptions must be an object');
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.prototype.hasOwnProperty.call(PROVIDER_OPTIONS, key)) return invalid(`Unknown provider option: ${key}`);
+    if (!isPrivileged && key !== 'Language') {
+      return { code: 'PROVIDER_OPTION_FORBIDDEN', message: `Provider option ${key} requires admin permissions` };
+    }
+    if (!PROVIDER_OPTIONS[key](value)) return invalid(`Invalid value for provider option: ${key}`);
+  }
+  return undefined;
+}

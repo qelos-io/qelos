@@ -1,4 +1,4 @@
-import { BillableEntityType, BillingCycle, CheckoutCustomer, PaymentProviderPublicContext } from '@qelos/global-types';
+import { BillableEntityType, BillingCycle, CheckoutCustomer, CheckoutProviderOptions, PaymentProviderPublicContext } from '@qelos/global-types';
 import * as PlansService from './plans-service';
 import * as SubscriptionsService from './subscriptions-service';
 import * as InvoicesService from './invoices-service';
@@ -22,6 +22,10 @@ export interface InitiateCheckoutParams {
    * (e.g. Sumit) so it can create a properly-named customer record.
    */
   customer?: CheckoutCustomer;
+  /** Provider page settings, already validated against what the caller may set. */
+  providerOptions?: CheckoutProviderOptions;
+  /** Replace the provider's stored customer details with `customer`. */
+  updateCustomer?: boolean;
 }
 
 export interface CheckoutContext {
@@ -195,6 +199,13 @@ export async function initiateCheckout(
     providerKind = config.providerKind;
     providerContext = config.providerContext;
 
+    if (params.providerOptions && config.providerKind !== 'sumit') {
+      throw {
+        code: 'PROVIDER_OPTIONS_UNSUPPORTED',
+        message: 'providerOptions are supported by the Sumit payment provider only',
+      };
+    }
+
     if (plan.dynamic && config.providerKind !== 'sumit') {
       throw {
         code: 'DYNAMIC_PLAN_UNSUPPORTED_PROVIDER',
@@ -233,6 +244,8 @@ export async function initiateCheckout(
         successUrl,
         cancelUrl,
         customer: params.customer,
+        providerOptions: params.providerOptions,
+        updateCustomer: params.updateCustomer,
       },
     );
 

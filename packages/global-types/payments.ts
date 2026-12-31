@@ -33,6 +33,65 @@ export interface CheckoutCustomer {
   taxId?: string;
 }
 
+/**
+ * Sumit payment page options, named as Sumit names them. Regular users may set `Language` only; the rest are for
+ * privileged callers, since they change what is charged, where it is charged or who is notified.
+ */
+export interface SumitCheckoutOptions {
+  /** Payment page language: 0 Hebrew (default), 1 English, 2 Arabic, 3 Spanish. */
+  Language?: 0 | 1 | 2 | 3;
+  /** Card terminal. Defaults to the company's. */
+  MerchantNumber?: string;
+  /** Payment page header. Defaults to the company name. */
+  Header?: string;
+  /** Hours until the payment page expires (default 1, at most 240). */
+  ExpirationHours?: number;
+  /** Installments allowed on the payment page; 0 disables them. */
+  MaximumPayments?: number;
+  MinimumPaymentsCredit?: number;
+  /** Printed on the accounting document. */
+  DocumentDescription?: string;
+  DraftDocument?: boolean;
+  /** Address that receives the result document. */
+  SendUpdateByEmailAddress?: string;
+  UpdateCustomerOnSuccess?: boolean;
+  UpdateOrganizationOnSuccess?: boolean;
+  UpdateOrganizationOnFailure?: boolean;
+  PreventSavingPaymentMethod?: boolean;
+  /** Purchase page terms. */
+  TermsID?: number;
+  /** Whether the price includes VAT. Qelos sends `true` when omitted. */
+  VATIncluded?: boolean;
+  VATRate?: number;
+}
+
+/** Settings of one checkout that only the payment provider understands. Currently Sumit only. */
+export type CheckoutProviderOptions = SumitCheckoutOptions;
+
+/** A one-off payment as the provider reports it, for confirming it before delivering what was bought. */
+export interface IProviderPayment {
+  id: string;
+  /** Whether the provider charged it successfully. */
+  valid: boolean;
+  amount: number;
+  /** ISO code for ILS, USD and EUR; otherwise the provider's own value. */
+  currency: string;
+  date?: string;
+  status?: string;
+  customerId?: string;
+  documentId?: string;
+  /** What the checkout was opened for. */
+  planId?: string;
+  billableEntityType?: BillableEntityType;
+  billableEntityId?: string;
+}
+
+export interface IProviderPaymentsPage {
+  payments: IProviderPayment[];
+  /** `startIndex` of the next page; absent on the last one. */
+  nextStartIndex?: number;
+}
+
 /** Tenant payments settings stored in the `payments-configuration` configuration key. */
 export interface IPaymentsConfigurationMetadata {
   isEnabled?: boolean;

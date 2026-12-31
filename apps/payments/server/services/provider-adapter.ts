@@ -1,5 +1,5 @@
 import { service } from '@qelos/api-kit';
-import { resolvePaymentProviderPublicContext, type PaymentProviderPublicContext, type CheckoutCustomer } from '@qelos/global-types';
+import { resolvePaymentProviderPublicContext, type PaymentProviderPublicContext, type CheckoutCustomer, type CheckoutProviderOptions, type IProviderPayment, type IProviderPaymentsPage } from '@qelos/global-types';
 import { emitCheckoutFailedEvent, emitProviderCallFailedEvent } from './platform-events.js';
 
 const callPluginsService = service('PLUGINS', { port: process.env.PLUGINS_SERVICE_PORT || 9006 });
@@ -30,6 +30,10 @@ export interface CheckoutParams {
   customer?: CheckoutCustomer;
   successUrl?: string;
   cancelUrl?: string;
+  /** Already validated against what the caller may set. */
+  providerOptions?: CheckoutProviderOptions;
+  /** Bring the provider's existing customer up to date with `customer`. */
+  updateCustomer?: boolean;
 }
 
 export interface CheckoutResult {
@@ -122,6 +126,8 @@ async function callIntegrationSource(
   details: Record<string, any>,
   payload: Record<string, any>,
   providerContext?: PaymentProviderPublicContext,
+  /** Set when a failure is expected and handled by the caller. */
+  quiet = false,
 ) {
   const resolvedProviderContext = providerContext
     ?? resolvePaymentProviderPublicContext(providerKind, undefined, sourceId);
@@ -146,6 +152,8 @@ async function callIntegrationSource(
       response: error.response,
       responseData,
     };
+
+    if (quiet) throw enrichedError;
 
     emitProviderCallFailedEvent({
       tenant,
@@ -472,9 +480,15 @@ async function createSumitCheckout(
     planId: params.plan._id.toString(),
   });
 
+  const customerExternalIdentifier = `${params.billableEntityType}:${params.billableEntityId}`;
+
+  if (params.updateCustomer && params.customer) {
+    await updateSumitCustomer(tenant, sourceId, customerExternalIdentifier, params.customer, providerContext);
+  }
+
   const result = await callIntegrationSource(tenant, sourceId, 'sumit', 'beginCheckoutRedirect', {}, {
     Customer: {
-      ExternalIdentifier: `${params.billableEntityType}:${params.billableEntityId}`,
+      ExternalIdentifier: customerExternalIdentifier,
       SearchMode: 2,
       // Falling back to the raw billable entity ID is a last resort — it should
       // rarely trigger once callers populate `customer`.
@@ -498,6 +512,7 @@ async function createSumitCheckout(
     CancelRedirectURL: params.cancelUrl,
     ExternalIdentifier: externalIdentifier,
     VATIncluded: true,
+    ...params.providerOptions,
   }, providerContext);
 
   const recurringItemId = result?.RecurringCustomerItemIDs?.[0]?.toString()
@@ -507,6 +522,104 @@ async function createSumitCheckout(
     checkoutUrl: result?.RedirectURL,
     externalSubscriptionId: recurringItemId || externalIdentifier,
     providerData: result,
+  };
+}
+
+/**
+ * Sumit keeps the details it first saw when a checkout names an existing customer, so they are replaced here.
+ * Best effort: a first purchase has no customer yet, and a stale name is no reason to refuse a payment.
+ */
+async function updateSumitCustomer(
+  tenant: string,
+  sourceId: string,
+  externalIdentifier: string,
+  customer: CheckoutCustomer,
+  providerContext: PaymentProviderPublicContext,
+) {
+  await callIntegrationSource(tenant, sourceId, 'sumit', 'updateCustomer', {}, {
+    // Undefined fields are dropped from the request, so Sumit keeps what it has for them.
+    Details: {
+      SearchMode: 2,
+      ExternalIdentifier: externalIdentifier,
+      Name: customer.nameForInvoice || customer.name,
+      EmailAddress: customer.email,
+      Phone: customer.phone,
+      Address: customer.address,
+      City: customer.city,
+    },
+  }, providerContext, true).catch(() => undefined);
+}
+
+const SUMIT_CURRENCIES = ['ILS', 'USD', 'EUR'];
+
+/** Sumit sends a currency as its number, or spelled like `USD (1)`. */
+function sumitCurrency(currency: unknown): string {
+  return SUMIT_CURRENCIES[currency as number] ?? String(currency).split(' ')[0];
+}
+
+/**
+ * The Sumit account may be shared, so only payments that a checkout of this tenant opened are returned.
+ */
+function toProviderPayment(tenant: string, payment: any): IProviderPayment | null {
+  let external: any;
+  try {
+    external = JSON.parse(payment?.ExternalIdentifier);
+  } catch {
+    return null;
+  }
+  if (external?.tenant !== tenant) return null;
+
+  return {
+    id: String(payment.ID),
+    valid: payment.ValidPayment === true,
+    amount: payment.Amount,
+    currency: sumitCurrency(payment.Currency),
+    date: payment.Date ?? undefined,
+    status: payment.Status ?? undefined,
+    customerId: payment.CustomerID ? String(payment.CustomerID) : undefined,
+    documentId: payment.DocumentID ? String(payment.DocumentID) : undefined,
+    planId: external.planId,
+    billableEntityType: external.billableEntityType,
+    billableEntityId: external.billableEntityId,
+  };
+}
+
+async function getSumitSource(tenant: string) {
+  const config = await getPaymentsConfiguration(tenant);
+  if (config.providerKind !== 'sumit') {
+    throw { code: 'UNSUPPORTED_PROVIDER', message: 'Looking up payments requires the Sumit payment provider' };
+  }
+  return config;
+}
+
+export async function getProviderPayment(tenant: string, paymentId: string): Promise<IProviderPayment> {
+  const { providerSourceId, providerContext } = await getSumitSource(tenant);
+  const result = await callIntegrationSource(tenant, providerSourceId, 'sumit', 'getPayment', {}, {
+    PaymentID: Number(paymentId),
+  }, providerContext);
+
+  const payment = toProviderPayment(tenant, result?.Payment);
+  if (!payment) throw { code: 'PAYMENT_NOT_FOUND', message: 'Payment not found' };
+  return payment;
+}
+
+/** Sumit's page size, fixed on their side. */
+const SUMIT_PAYMENTS_PAGE = 1000;
+
+export async function listProviderPayments(
+  tenant: string,
+  { from, to, startIndex = 0 }: { from: string; to: string; startIndex?: number },
+): Promise<IProviderPaymentsPage> {
+  const { providerSourceId, providerContext } = await getSumitSource(tenant);
+  const result = await callIntegrationSource(tenant, providerSourceId, 'sumit', 'listPayments', {}, {
+    Date_From: from,
+    Date_To: to,
+    StartIndex: startIndex,
+  }, providerContext);
+
+  return {
+    payments: (result?.Payments ?? []).map((payment) => toProviderPayment(tenant, payment)).filter(Boolean),
+    ...(result?.HasNextPage ? { nextStartIndex: startIndex + SUMIT_PAYMENTS_PAGE } : {}),
   };
 }
 

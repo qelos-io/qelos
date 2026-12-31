@@ -105,6 +105,85 @@ describe('provider-adapter', async () => {
     return triggerCall.arguments[0];
   }
 
+  describe('Sumit settings, customers and payments', () => {
+    const sumitParams = { ...baseCheckoutParams, customer: { name: 'Acme', email: 'a@acme.co' } };
+
+    function triggers() {
+      return mockCallPluginsService.mock.calls
+        .filter((call) => call.arguments[0].method === 'POST')
+        .map((call) => call.arguments[0].data);
+    }
+
+    it('passes provider options to the payment page', async () => {
+      mockPluginsWithIntegrationSource('sumit', { RedirectURL: 'https://pay' });
+      await ProviderAdapter.createCheckout('t1', 'src', 'sumit', {
+        ...sumitParams,
+        providerOptions: { Language: 1, MerchantNumber: '55', VATIncluded: false },
+      });
+      const [{ operation, payload }] = triggers();
+      assert.strictEqual(operation, 'beginCheckoutRedirect');
+      assert.strictEqual(payload.Language, 1);
+      assert.strictEqual(payload.MerchantNumber, '55');
+      assert.strictEqual(payload.VATIncluded, false);
+    });
+
+    it('updates the customer before the checkout when asked to', async () => {
+      mockPluginsWithIntegrationSource('sumit', { RedirectURL: 'https://pay' });
+      await ProviderAdapter.createCheckout('t1', 'src', 'sumit', { ...sumitParams, updateCustomer: true });
+      const [update, redirect] = triggers();
+      assert.strictEqual(update.operation, 'updateCustomer');
+      assert.strictEqual(update.payload.Details.ExternalIdentifier, redirect.payload.Customer.ExternalIdentifier);
+      assert.strictEqual(update.payload.Details.Name, 'Acme');
+      assert.strictEqual(redirect.operation, 'beginCheckoutRedirect');
+    });
+
+    it('opens the checkout when there is no customer to update yet', async () => {
+      mockCallPluginsService.mock.mockImplementation(async (opts: any) => {
+        if (opts.method === 'GET') return { data: { kind: 'sumit', metadata: {} } };
+        if (opts.data.operation === 'updateCustomer') throw new Error('not found');
+        return { data: { RedirectURL: 'https://pay' } };
+      });
+      const result = await ProviderAdapter.createCheckout('t1', 'src', 'sumit', { ...sumitParams, updateCustomer: true });
+      assert.strictEqual(result.checkoutUrl, 'https://pay');
+      assert.strictEqual(mockEmitPlatformEvent.mock.callCount(), 0);
+    });
+
+    const external = (tenant: string) => JSON.stringify({ tenant, billableEntityType: 'workspace', billableEntityId: 'w1', planId: 'p1' });
+
+    function mockPayments(response: any) {
+      mockCallContentService.mock.mockImplementation(async () => ({
+        data: { metadata: { providerSourceId: 'src', providerKind: 'sumit' } },
+      }));
+      mockPluginsWithIntegrationSource('sumit', response);
+    }
+
+    it('returns a payment opened by this tenant', async () => {
+      mockPayments({ Payment: { ID: 9, ValidPayment: true, Amount: 10, Currency: 1, ExternalIdentifier: external('t1') } });
+      const payment = await ProviderAdapter.getProviderPayment('t1', '9');
+      assert.deepStrictEqual(
+        [payment.id, payment.valid, payment.amount, payment.currency, payment.planId, payment.billableEntityId],
+        ['9', true, 10, 'USD', 'p1', 'w1'],
+      );
+    });
+
+    it('hides payments of another tenant, or of no checkout', async () => {
+      for (const ExternalIdentifier of [external('t2'), 'free text', null]) {
+        mockPayments({ Payment: { ID: 9, ValidPayment: true, Amount: 10, Currency: 1, ExternalIdentifier } });
+        await assert.rejects(ProviderAdapter.getProviderPayment('t1', '9'), { code: 'PAYMENT_NOT_FOUND' });
+      }
+    });
+
+    it('lists this tenant\'s payments and says where the next page starts', async () => {
+      mockPayments({
+        Payments: [{ ID: 1, ExternalIdentifier: external('t1'), Currency: 'ILS (0)' }, { ID: 2, ExternalIdentifier: external('t2') }],
+        HasNextPage: true,
+      });
+      const page = await ProviderAdapter.listProviderPayments('t1', { from: '2026-01-01', to: '2026-01-02' });
+      assert.deepStrictEqual(page.payments.map((p) => [p.id, p.currency]), [['1', 'ILS']]);
+      assert.strictEqual(page.nextStartIndex, 1000);
+    });
+  });
+
   describe('getPaymentsConfiguration', () => {
     it('should return config from content service internal API', async () => {
       mockCallContentService.mock.mockImplementation(async () => ({
