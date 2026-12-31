@@ -8,6 +8,7 @@ import {
   removeEncryptedSourceAuthentication,
   storeEncryptedSourceAuthentication
 } from '../services/source-authentication-service';
+import { clearIntegrationSourceCache } from '../services/integration-source-cache';
 import { validateSourceMetadata } from '../services/source-metadata-service';
 import { callIntegrationTarget } from '../services/integration-target-call';
 import {
@@ -182,6 +183,7 @@ export async function updateIntegrationSource(req, res) {
 
     if (source.isModified()) {
       await source.save();
+      clearIntegrationSourceCache(req.headers.tenant, req.params.sourceId);
     }
     const { authentication: _, ...permittedData } = source.toObject();
 
@@ -216,6 +218,7 @@ export async function removeIntegrationSource(req, res) {
     }
 
     await IntegrationSource.deleteOne(query).exec();
+    clearIntegrationSourceCache(req.headers.tenant, req.params.sourceId);
     res.json(permittedData).end();
   } catch  {
 
