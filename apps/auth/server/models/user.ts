@@ -69,7 +69,7 @@ export interface UserModel extends Model<UserDocument> {
 
   getToken(payload: { authType: string, expiresIn?: string, workspace? }): any;
 
-  getRefreshToken(relatedToken: string): any;
+  getRefreshToken(relatedToken: string, workspace?: any): any;
 
   updateToken(
     authType: string,
