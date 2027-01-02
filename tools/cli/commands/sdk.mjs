@@ -5,6 +5,9 @@ export default function sdkCommand(program) {
     'sdk [path..]',
     'Invoke the Qelos SDK from the command line',
     (yargs) => yargs
+      // `--help` is answered per SDK path by the controller
+      .help(false)
+      .option('help', { type: 'boolean', description: 'Show what the given SDK path offers' })
       .positional('path', {
         describe: 'SDK path: dot-separated properties, space-separated method args (JSON or piped stdin for the final call)',
         type: 'string',

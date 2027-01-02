@@ -23,6 +23,10 @@ export default async function logController(argv) {
     const from = new Date(to.getTime() - windowMs);
     const printed = await fetchEvents(sdk, filters, from, to);
     printed.forEach(print);
+    // stderr, so piped and --json output stay clean
+    if (!printed.length) {
+      console.error(`No logs in the last ${time}. ${follow ? 'Waiting for new ones...' : 'Look further back with -t, e.g. qelos log -t 7d'}`);
+    }
 
     if (!follow) return;
 
