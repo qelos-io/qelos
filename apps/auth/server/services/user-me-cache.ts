@@ -66,6 +66,11 @@ function resolveNameFields(
   return { firstName, lastName, fullName, name };
 }
 
+// token payloads carry the workspace name URI-encoded
+function decodeWorkspaceName(workspace: any) {
+  return workspace?.name ? { ...workspace, name: decodeIfNeeded(workspace.name) } : workspace;
+}
+
 export function buildMeResponse(
   payload: IUserMePayload,
   cached: IUserMeProfile | null,
@@ -93,7 +98,7 @@ export function buildMeResponse(
     birthDate,
     roles: payload.roles,
     metadata: resolvedMetadata,
-    workspace,
+    workspace: decodeWorkspaceName(workspace),
   };
 }
 

@@ -1,6 +1,7 @@
 import logger from '../services/logger';
 import User, { UserDocument, UserModel } from '../models/user';
 import { verifyRefreshToken } from '../services/tokens';
+import { getTokenWorkspace } from '../services/workspaces';
 
 export async function refreshToken(req, res) {
   if (!req.headers.authorization) {
@@ -24,11 +25,9 @@ export async function refreshToken(req, res) {
 
     user.tokens = user.tokens.filter(token => token.tokenIdentifier !== decoded.tokenIdentifier);
 
-    const newToken = user.getToken({
-      authType: 'oauth',
-      workspace: decoded.workspace ? { _id: decoded.workspace } : null
-    });
-    const refreshToken = user.getRefreshToken(newToken);
+    const workspace = await getTokenWorkspace(decoded.tenant, user._id, decoded.workspace);
+    const newToken = user.getToken({ authType: 'oauth', workspace });
+    const refreshToken = user.getRefreshToken(newToken, workspace);
 
     await user.save()
 
