@@ -3,6 +3,7 @@ import User, { UserDocument, UserModel } from '../models/user';
 import { verifyRefreshToken } from '../services/tokens';
 import { getRequestHost } from '../services/req-host';
 import { tokenPayload } from './signin-signup-token';
+import { getTokenWorkspace } from '../services/workspaces';
 
 // Controller to convert refresh token to cookie token
 export async function authCallback(req: any, res: Response, next: NextFunction) {
@@ -44,7 +45,7 @@ export async function authCallback(req: any, res: Response, next: NextFunction) 
 		user.tokens = user.tokens.filter(token => token.tokenIdentifier !== decoded.tokenIdentifier);
 
 		// Generate a new token
-		const workspace = decoded.workspace ? { _id: decoded.workspace } : null
+		const workspace = await getTokenWorkspace(decoded.tenant, user._id, decoded.workspace);
 		const cookieToken = user.getToken({ authType: 'cookie', workspace });
 
 		tokenPayload(getRequestHost(req), res, { tenant, cookieToken, user, workspace });
