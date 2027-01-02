@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { initializeSdk } from '../services/config/sdk.mjs';
 import { invokeSdk, SdkPathError } from '../services/sdk/invoke.mjs';
+import { formatHelp, loadSdkSurface, resolvePath } from '../services/sdk/help.mjs';
 import { readStdinArgs } from '../services/sdk/stdin.mjs';
 import { logger } from '../services/utils/logger.mjs';
 
@@ -40,8 +41,19 @@ export default async function sdkController(argv) {
   const path = argv.path ?? [];
 
   try {
-    if (path.length === 0) {
-      throw new SdkPathError('Provide an SDK path, e.g. `qelos sdk blueprints getList`');
+    const { sdk: surface, declarations } = await loadSdkSurface();
+    const target = resolvePath(surface, path);
+    // a group, or a factory with nothing to build from, cannot be called: show what it offers
+    const incomplete = target.kind === 'namespace' || (target.key === 'entities' || target.key === 'entitiesOf') && !target.args?.length;
+
+    if (argv.help || incomplete) {
+      console.log(formatHelp(target, declarations));
+      if (target.kind === 'unknown') process.exitCode = 1;
+      return;
+    }
+    if (target.kind === 'unknown') {
+      logger.error(formatHelp(target, declarations));
+      process.exit(1);
     }
 
     const sdk = await initializeSdk();
@@ -69,7 +81,10 @@ export default async function sdkController(argv) {
       process.exit(1);
     }
 
-    logger.error('SDK invocation failed', error);
+    // the SDK throws the server's message with its body as `details`; fetch puts the reason in `cause`
+    const message = error?.message === '[object Object]' ? JSON.stringify(error.details) : error?.message;
+    const reason = [message, error?.cause?.message].filter(Boolean).join(': ');
+    logger.error(reason ? `SDK invocation failed: ${reason}` : 'SDK invocation failed', error);
     process.exit(1);
   }
 }
